@@ -1,0 +1,20 @@
+services:
+  # web-api:
+  #   image: autofikbyslaap/dev.api.sso:internal
+  #   ports:
+  #     - '4000:4000'
+  #   env_file:
+  #     - ../.env
+  #   depends_on:
+  #     - jaeger
+
+  # Jaeger v2 — local tracing backend, shared with the SOS gateway and the SOS
+  # service. Accepts traces over OTLP (see JAEGER_EXPORTER_OTLP_ENDPOINT in
+  # .env) with no extra configuration, and serves the UI at
+  # http://localhost:16686. (Jaeger v1's all-in-one image is end-of-life.)
+  jaeger:
+    image: jaegertracing/jaeger:2.21.0
+    ports:
+      - '16686:16686' # Jaeger UI
+      - '4318:4318' # OTLP/HTTP receiver
+      - '4317:4317' # OTLP/gRPC receiver

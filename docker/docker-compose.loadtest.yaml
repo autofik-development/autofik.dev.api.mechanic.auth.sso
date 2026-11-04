@@ -1,0 +1,12 @@
+services:
+  k6:
+    image: grafana/k6:latest
+    working_dir: /work
+    # Host networking so k6 can hit the API at localhost:4000 exactly like a
+    # local `npm run dev`/`npm start`, whether the app runs on the host or via
+    # docker-compose.yml with its port published. Linux-only — on macOS/Windows
+    # Docker Desktop, swap this for a shared network with the api-sso service
+    # and set BASE_URL to that service name instead.
+    network_mode: host
+    volumes:
+      - ..:/work

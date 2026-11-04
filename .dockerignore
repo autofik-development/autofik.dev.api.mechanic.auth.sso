@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.github
+README.md
+.env
+.nyc_output
+coverage
+dist
+.dockerignore
+Dockerfile
+docker-compose.yml
+authentik/
+postgres-data/

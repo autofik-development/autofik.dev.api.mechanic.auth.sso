@@ -1,0 +1,127 @@
+name: Development
+
+on:
+  pull_request:
+    branches: [master]
+
+jobs:
+  format:
+    name: Format and Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run format:check
+
+  unit-test:
+    name: Unit Tests
+    runs-on: ubuntu-24.04
+    needs: format
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-test-results
+          path: test-results/unit-results.json
+          retention-days: 14
+
+  integration-test:
+    name: Integration Tests
+    runs-on: ubuntu-24.04
+    needs: format
+    services:
+      postgres:
+        # postgis image (not plain postgres) — mechanicLocation uses a
+        # `geography` column, which requires the PostGIS extension.
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_USER: sso_test
+          POSTGRES_PASSWORD: sso_test
+          POSTGRES_DB: sso_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U sso_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run test:integration
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-test-results
+          path: test-results/integration-results.json
+          retention-days: 14
+
+  profile:
+    name: Profile
+    runs-on: ubuntu-24.04
+    needs: [unit-test, integration-test]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run build
+
+  notify:
+    name: Notify Test Report
+    runs-on: ubuntu-24.04
+    needs: [unit-test, integration-test]
+    if: always()
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: unit-test-results
+          path: test-results/
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: integration-test-results
+          path: test-results/
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-report
+          path: coverage/
+        continue-on-error: true
+      - name: Send test report to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
+          UNIT_STATUS: ${{ needs.unit-test.result }}
+          INTEGRATION_STATUS: ${{ needs.integration-test.result }}
+        run: bash scripts/notify-test-report.sh

@@ -1,0 +1,79 @@
+name: Load Test
+
+# Runs automatically on push to this branch (profile=load,
+# target=full-performance) against the disposable env LOADTEST_BASE_URL
+# points to — that env must already be live with TELEGRAM_GATEWAY_TEST=true
+# and a working Authentik behind it (see load-test/README.md); CI can't
+# provision that itself. Also runnable manually via "Run workflow" with a
+# different profile/target.
+on:
+  push:
+    branches: [134-task-implement-load-test-and-full-operation-test-flow]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: k6 profile
+        type: choice
+        default: smoke
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+          - soak
+      target:
+        description: Journey to run
+        type: choice
+        default: full-performance
+        options:
+          - full-performance
+          - user-auth-journey
+          - mechanic-auth-journey
+          - health
+
+jobs:
+  load-test:
+    name: k6 ${{ inputs.profile || 'load' }} - ${{ inputs.target || 'full-performance' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Run k6
+        id: k6
+        env:
+          BASE_URL: ${{ secrets.LOADTEST_BASE_URL }}
+          PROFILE: ${{ inputs.profile || 'load' }}
+          TARGET: ${{ inputs.target || 'full-performance' }}
+        run: |
+          mkdir -p load-test-results
+          k6 run \
+            -e PROFILE="$PROFILE" \
+            -e BASE_URL="$BASE_URL" \
+            --summary-export=load-test-results/summary.json \
+            load-test/tests/"$TARGET".js
+        continue-on-error: true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-results
+          path: load-test-results/
+          retention-days: 14
+
+      - name: Send load test report to Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
+          K6_STATUS: ${{ steps.k6.outcome }}
+          PROFILE: ${{ inputs.profile || 'load' }}
+          TARGET: ${{ inputs.target || 'full-performance' }}
+        run: bash scripts/notify-loadtest-report.sh
+
+      - name: Fail job if k6 failed
+        if: steps.k6.outcome == 'failure'
+        run: exit 1
