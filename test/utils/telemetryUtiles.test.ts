@@ -161,8 +161,8 @@ describe('redactUrlQuery', () => {
       'https://authentik.example.com/api/v3/core/users/?username=REDACTED',
     ],
     [
-      '/api/user/auth/callback?code=abc&state=def',
-      '/api/user/auth/callback?code=REDACTED&state=REDACTED',
+      '/api/mechanic/auth/callback?code=abc&state=def',
+      '/api/mechanic/auth/callback?code=REDACTED&state=REDACTED',
     ],
     [
       'https://h/flows/executor/x/?flow_token=t&next=%2Fapplication%2Fo%2Fauthorize%2F%3Fstate%3Ds',
@@ -170,7 +170,7 @@ describe('redactUrlQuery', () => {
     ],
     ['https://h/a?x=1#frag', 'https://h/a?x=REDACTED'],
     ['https://h/a#access_token=t', 'https://h/a'],
-    ['https://h/api/user/verify-token', 'https://h/api/user/verify-token'],
+    ['https://h/api/mechanic/verify-token', 'https://h/api/mechanic/verify-token'],
   ])('redacts %j to %j', (url, expected) => {
     expect(redactUrlQuery(url)).toBe(expected);
   });
@@ -212,7 +212,7 @@ describe('buildAutoInstrumentationConfig', () => {
 
     expect(httpConfig.ignoreIncomingRequestHook({ url: '/health' })).toBe(true);
     expect(httpConfig.ignoreIncomingRequestHook({ url: '/api-docs/index.html' })).toBe(true);
-    expect(httpConfig.ignoreIncomingRequestHook({ url: '/api/user/verify-profile' })).toBe(false);
+    expect(httpConfig.ignoreIncomingRequestHook({ url: '/api/mechanic/verify-profile' })).toBe(false);
     expect(httpConfig.ignoreIncomingRequestHook({ url: undefined })).toBe(false);
   });
 
@@ -231,7 +231,7 @@ describe('QueryRedactionSpanProcessor', () => {
           'url.full': 'https://cloudapi.plasgate.com/rest/send?private_key=secret-key',
           'url.query': 'code=oauth-code&state=oauth-state',
           'http.url': 'https://h/a?username=855123',
-          'http.target': '/api/user/auth/callback?code=c',
+          'http.target': '/api/mechanic/auth/callback?code=c',
           'url.path': '/rest/send',
           'http.request.method': 'POST',
         },
@@ -243,7 +243,7 @@ describe('QueryRedactionSpanProcessor', () => {
       'url.full': 'https://cloudapi.plasgate.com/rest/send?private_key=REDACTED',
       'url.query': 'code=REDACTED&state=REDACTED',
       'http.url': 'https://h/a?username=REDACTED',
-      'http.target': '/api/user/auth/callback?code=REDACTED',
+      'http.target': '/api/mechanic/auth/callback?code=REDACTED',
       'url.path': '/rest/send',
       'http.request.method': 'POST',
     });
@@ -253,11 +253,11 @@ describe('QueryRedactionSpanProcessor', () => {
     const { exporter, tracer } = recordingTracer();
 
     tracer
-      .startSpan('GET', { attributes: { 'url.full': 'https://h/api/user/verify-profile' } })
+      .startSpan('GET', { attributes: { 'url.full': 'https://h/api/mechanic/verify-profile' } })
       .end();
 
     expect(exporter.getFinishedSpans()[0].attributes).toEqual({
-      'url.full': 'https://h/api/user/verify-profile',
+      'url.full': 'https://h/api/mechanic/verify-profile',
     });
   });
 
@@ -351,7 +351,7 @@ describe('QuietSpanExporter', () => {
 describe('setEndUserAttributes', () => {
   it('tags the HTTP server span of the request, not the active child span', () => {
     const { exporter, tracer } = recordingTracer();
-    const serverSpan = tracer.startSpan('GET /api/user/verify-token');
+    const serverSpan = tracer.startSpan('GET /api/mechanic/verify-token');
     const requestContext = setRPCMetadata(trace.setSpan(ROOT_CONTEXT, serverSpan), {
       type: RPCType.HTTP,
       span: serverSpan,
@@ -365,7 +365,7 @@ describe('setEndUserAttributes', () => {
     serverSpan.end();
 
     const byName = Object.fromEntries(exporter.getFinishedSpans().map((s) => [s.name, s]));
-    expect(byName['GET /api/user/verify-token'].attributes).toEqual({
+    expect(byName['GET /api/mechanic/verify-token'].attributes).toEqual({
       'enduser.id': 'b2a4c7c0-3a5e-4d7f-9c1e-2f6a8b9d0e1f',
       'enduser.role': 'mechanic',
     });
@@ -377,18 +377,18 @@ describe('setEndUserAttributes', () => {
     const span = tracer.startSpan('job');
 
     context.with(trace.setSpan(ROOT_CONTEXT, span), () =>
-      setEndUserAttributes('user', 'c1d2e3f4-0000-4000-8000-000000000001'),
+      setEndUserAttributes('mechanic', 'c1d2e3f4-0000-4000-8000-000000000001'),
     );
     span.end();
 
     expect(exporter.getFinishedSpans()[0].attributes).toEqual({
       'enduser.id': 'c1d2e3f4-0000-4000-8000-000000000001',
-      'enduser.role': 'user',
+      'enduser.role': 'mechanic',
     });
   });
 
   it('is a no-op when nothing is being traced', () => {
-    expect(() => setEndUserAttributes('user', 'c1d2e3f4')).not.toThrow();
+    expect(() => setEndUserAttributes('mechanic', 'c1d2e3f4')).not.toThrow();
   });
 });
 

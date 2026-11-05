@@ -18,8 +18,7 @@ export const options = {
 };
 
 // Runs once before load starts: provisions a fixed pool of real mechanic
-// accounts (bounded by POOL_SIZE, prefix "8" keeps them out of the user
-// pool's phone range) so the timed run logs existing mechanics in instead of
+// accounts (bounded by POOL_SIZE) so the timed run logs existing mechanics instead of
 // creating a fresh Authentik identity on every iteration.
 export function setup() {
   const phones = [];

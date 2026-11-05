@@ -37,7 +37,7 @@ no `vi.mock()` on `AppDataSource` or `getRedisClient`, ever. The only things
 mocked are true third-party network calls, wired once in `setupEnv.ts` and
 shared via `test/integration/mocks/`:
 
-- **Authentik** (the OIDC provider) — `AuthentikServiceUtiles`
+- **Authentik** (the OIDC provider) — `MechanicAuthentikServiceUtiles`
   (`src/utils/authentikUtiles.ts`) is replaced everywhere via
   `vi.mock('../../src/utils', ...)`. Configure/assert on it via
   `authentikMocks` (`mocks/authentikServiceUtiles.ts`).
@@ -48,7 +48,7 @@ shared via `test/integration/mocks/`:
   `smsGatewayMocks.sendOtp.mock.calls` rather than inventing one — a real SMS
   never round-trips the code back to the caller.
 - **Telegram Gateway** needs no mock at all: `TELEGRAM_GATEWAY_TEST=true`
-  (`.env.integration`) makes `UserOtpService` bypass it and use a fixed local
+  (`.env.integration`) makes `MechanicOtpService` bypass it and use a fixed local
   code (`'12345'`) — see `userOtpLogin.integration.test.ts`.
 
 Both `vi.mock` calls use `importOriginal` + spread, so every other export

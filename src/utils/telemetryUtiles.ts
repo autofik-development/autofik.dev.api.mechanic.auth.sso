@@ -59,9 +59,9 @@ export { tracer as externalCallTracer };
 // The account a verified request acts for, put on the request's HTTP server
 // span (the one span of this service the sos-gateway's trace shows for
 // verify-token/verify-profile), or on the active span outside an instrumented
-// request. Opaque SSO account UUID and user|mechanic only — never the phone
+// request. Opaque mechanic SSO account UUID only — never the phone
 // number, name, token or device id. A no-op when nothing is being traced.
-export function setEndUserAttributes(role: 'user' | 'mechanic', id: string): void {
+export function setEndUserAttributes(role: 'mechanic', id: string): void {
   const span = getRPCMetadata(context.active())?.span ?? trace.getActiveSpan();
   span?.setAttributes({ 'enduser.id': id, 'enduser.role': role });
 }

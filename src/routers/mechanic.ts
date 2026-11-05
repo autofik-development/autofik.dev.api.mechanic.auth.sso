@@ -28,7 +28,6 @@ const skillServiceController = new MechanicSkillServiceController();
 const verifyDocumentController = new MechanicVerifyDocumentController();
 const locationController = new MechanicLocationController();
 
-router.post('/garage/code/verify', controller.verifyGarageCode);
 router.get('/auth/start', controller.authStart);
 router.get('/auth/callback', controller.authCallback);
 router.post('/otp/request', controller.requestTelegramOtp);

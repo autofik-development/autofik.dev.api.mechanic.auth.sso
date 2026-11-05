@@ -22,7 +22,6 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Vehicle not found': 'រកមិនឃើញយានយន្ត',
   'Access denied': 'ការចូលប្រើត្រូវបានបដិសេធ',
   'Failed to send SMS verification code': 'មិនអាចផ្ញើលេខកូដផ្ទៀងផ្ទាត់តាម SMS បានទេ',
-  'Invalid garage code': 'កូដហាងជួសជុលមិនត្រឹមត្រូវ',
   'Invalid service code': 'កូដសេវាកម្មមិនត្រឹមត្រូវ',
 
   // Auth errors thrown from the service layer (surface as err.message via AuthError)
@@ -41,7 +40,7 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Failed to obtain tokens from identity provider':
     'មិនអាចទទួលបាន Token ពីអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
 
-  // OTP verification failures (UserOtpService / MechanicOtpService)
+  // OTP verification failures (MechanicOtpService)
   'Invalid OTP': 'កូដ OTP មិនត្រឹមត្រូវ',
   'OTP request not found or expired': 'រកមិនឃើញការស្នើសុំ OTP ឬបានផុតកំណត់ហើយ',
   'Invalid verification code': 'កូដផ្ទៀងផ្ទាត់មិនត្រឹមត្រូវ',
@@ -67,7 +66,6 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'code is required (phone or requestId)': 'តម្រូវឱ្យមានកូដ (លេខទូរស័ព្ទ ឬ requestId)',
   'phone is required': 'តម្រូវឱ្យមានលេខទូរស័ព្ទ',
   'service-code header is required': 'តម្រូវឱ្យមាន header service-code',
-  'garageCode is required': 'តម្រូវឱ្យមានកូដហាងជួសជុល',
   'Missing code or state': 'បាត់ code ឬ state',
   'image file is required': 'តម្រូវឱ្យមានឯកសាររូបភាព',
   'A valid latitude (-90 to 90) and longitude (-180 to 180) are required':
@@ -114,7 +112,6 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Mechanic Telegram OTP resent successfully':
     'កូដ OTP តាម Telegram របស់ជាងត្រូវបានផ្ញើឡើងវិញដោយជោគជ័យ',
   'Mechanic SMS OTP resent successfully': 'កូដ OTP តាម SMS របស់ជាងត្រូវបានផ្ញើឡើងវិញដោយជោគជ័យ',
-  'Garage verified successfully': 'ហាងជួសជុលត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ',
   'Mechanic session refreshed successfully': 'សម័យប្រើប្រាស់របស់ជាងត្រូវបានធ្វើឱ្យស្រស់ដោយជោគជ័យ',
   'Mechanic logged out successfully': 'ជាងបានចាកចេញដោយជោគជ័យ',
   'Mechanic logged out from all devices successfully': 'ជាងបានចាកចេញពីឧបករណ៍ទាំងអស់ដោយជោគជ័យ',

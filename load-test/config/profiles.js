@@ -109,9 +109,8 @@ export function resolveProfile(name = __ENV.PROFILE || 'smoke') {
   return { name, ...builder() };
 }
 
-// Scales an executor config down to `fraction` of its VUs/target/iterations,
-// so two flows (e.g. user + mechanic) can share one profile's total load
-// instead of each running it in full. Rounds down but never below 1.
+// Scales an executor config down to a fraction of its VUs/target/iterations.
+// Rounds down but never below 1.
 export function scaleExecutor(executorConfig, fraction) {
   const scale = (n) => Math.max(1, Math.round(n * fraction));
   const scaled = { ...executorConfig };

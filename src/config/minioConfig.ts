@@ -43,13 +43,13 @@ export class MinioClient {
   }
 
   async uploadProfileImage(
-    userId: string,
+    mechanicId: string,
     fileBuffer: Buffer,
     contentType: string,
     originalName: string,
   ): Promise<UploadResult> {
     const extension = originalName.split('.').pop() || 'jpg';
-    const key = `profiles/${userId}/${Date.now()}.${extension}`;
+    const key = `profiles/${mechanicId}/${Date.now()}.${extension}`;
 
     const sanitizedContentType = this.sanitizeContentType(contentType);
 
@@ -70,56 +70,17 @@ export class MinioClient {
       size: fileBuffer.length,
       contentType: sanitizedContentType,
     };
-  }
-
-  async uploadVehicleImage(
-    userId: string,
-    fileBuffer: Buffer,
-    contentType: string,
-    originalName: string,
-  ): Promise<UploadResult> {
-    const extension = originalName.split('.').pop() || 'jpg';
-    const key = `vehicles/${userId}/${Date.now()}.${extension}`;
-
-    const sanitizedContentType = this.sanitizeContentType(contentType);
-
-    await this.client.send(
-      new PutObjectCommand({
-        Bucket: this.bucketName,
-        Key: key,
-        Body: fileBuffer,
-        ContentType: sanitizedContentType,
-        ACL: 'public-read',
-      }),
-    );
-
-    return {
-      key,
-      url: `${this.publicUrl}/${this.bucketName}/${key}`,
-      bucket: this.bucketName,
-      size: fileBuffer.length,
-      contentType: sanitizedContentType,
-    };
-  }
-
-  async deleteVehicleImage(key: string): Promise<void> {
-    await this.client.send(
-      new DeleteObjectCommand({
-        Bucket: this.bucketName,
-        Key: key,
-      }),
-    );
   }
 
   async uploadKycDocument(
-    userId: string,
+    mechanicId: string,
     fileBuffer: Buffer,
     contentType: string,
     originalName: string,
     folder: string,
   ): Promise<UploadResult> {
     const extension = originalName.split('.').pop() || 'bin';
-    const key = `kyc/${folder}/${userId}/${Date.now()}.${extension}`;
+    const key = `kyc/${folder}/${mechanicId}/${Date.now()}.${extension}`;
 
     await this.client.send(
       new PutObjectCommand({

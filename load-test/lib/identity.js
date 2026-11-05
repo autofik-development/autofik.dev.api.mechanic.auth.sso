@@ -1,5 +1,5 @@
 // Per-iteration test identities. Every call must be unique across VUs and
-// iterations — the API creates a brand-new user on first OTP verify for a
+// iterations — the API creates a brand-new mechanic on first OTP verify for a
 // phone number it hasn't seen, so a collision would make two VUs race over
 // the same account instead of exercising independent journeys.
 
@@ -16,7 +16,7 @@ export function randomDeviceId() {
   return `k6-device-${__VU}-${__ITER}-${Math.floor(Math.random() * 1e6)}`;
 }
 
-// Deterministic phone for a fixed-size user pool built once in setup() and
+// Deterministic phone for a fixed-size mechanic pool built once in setup() and
 // reused by every VU/iteration during the run. Reusing accounts keeps
 // sustained/stress/soak runs from provisioning a fresh Authentik identity on
 // every single iteration — see load-test/README.md.

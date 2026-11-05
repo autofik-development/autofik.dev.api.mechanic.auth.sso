@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Repository } from 'typeorm';
 import { AppDataSource } from '../config';
-import { Mechanic, MechanicProfile, GarageProfile } from '../entities';
+import { Mechanic, MechanicProfile } from '../entities';
 import { LoginType, Role, MechanicType } from '../enum';
 
 export class MechanicService {
@@ -107,13 +107,4 @@ export class MechanicService {
     return await this.profileRepository.findOne({ where: { mechanicId } });
   }
 
-  async findGarageByCode(garageCode: string): Promise<GarageProfile | null> {
-    return await AppDataSource.getRepository(GarageProfile).findOne({
-      where: { garageCode },
-    });
-  }
-
-  async linkToGarage(mechanicId: string, garageId: string): Promise<void> {
-    await this.mechanicRepository.update(mechanicId, { garageId });
-  }
 }

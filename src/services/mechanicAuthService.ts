@@ -60,21 +60,6 @@ export class MechanicAuthService {
     return await this.otpService.sendSmsOtp(phone, existingMechanic?.id, appHash, lang);
   }
 
-  async verifyGarageCode(
-    garageCode: string,
-  ): Promise<{ valid: boolean; garageId: string; garageName: string }> {
-    const garage = await this.mechanicService.findGarageByCode(garageCode);
-    if (!garage) {
-      throw new AuthError('INVALID_GARAGE_CODE', 404, 'Invalid garage code');
-    }
-
-    return {
-      valid: true,
-      garageId: garage.id,
-      garageName: garage.garageName,
-    };
-  }
-
   async verifySmsOtp(params: VerifySmsOtpParams): Promise<VerifyOtpResult> {
     if (!params.requestId && !params.phone) {
       throw new AuthError('INVALID_PHONE', 400, 'Either phone or requestId is required');

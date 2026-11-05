@@ -15,7 +15,6 @@ const hoisted = vi.hoisted(() => ({
   mockUpdateServiceCode: vi.fn(async () => undefined),
   mockFindMechanicById: vi.fn(async (): Promise<any> => null),
   mockCreateFreelanceProfile: vi.fn(async () => ({ id: 'profile-1' })),
-  mockFindGarageByCode: vi.fn(async (): Promise<any> => null),
 
   // MechanicOtpService
   mockRequestOtp: vi.fn(),
@@ -102,7 +101,6 @@ vi.mock('../../src/services/mechanicService', () => ({
       updateLastLogin: hoisted.mockUpdateLastLogin,
       updateServiceCode: hoisted.mockUpdateServiceCode,
       createFreelanceProfile: hoisted.mockCreateFreelanceProfile,
-      findGarageByCode: hoisted.mockFindGarageByCode,
     };
   }),
 }));
@@ -339,31 +337,6 @@ describe('MechanicAuthService', () => {
         undefined,
         undefined,
       );
-    });
-  });
-
-  describe('verifyGarageCode', () => {
-    it('returns garage details when the code is valid', async () => {
-      hoisted.mockFindGarageByCode.mockResolvedValue({
-        id: 'garage-1',
-        garageName: 'Best Garage',
-        garageCode: 'GAR-1',
-      });
-
-      const service = new MechanicAuthService();
-      const result = await service.verifyGarageCode('GAR-1');
-
-      expect(result).toEqual({ valid: true, garageId: 'garage-1', garageName: 'Best Garage' });
-    });
-
-    it('throws INVALID_GARAGE_CODE when the code does not exist', async () => {
-      hoisted.mockFindGarageByCode.mockResolvedValue(null);
-
-      const service = new MechanicAuthService();
-      await expect(service.verifyGarageCode('BAD-CODE')).rejects.toMatchObject({
-        code: 'INVALID_GARAGE_CODE',
-        statusCode: 404,
-      });
     });
   });
 

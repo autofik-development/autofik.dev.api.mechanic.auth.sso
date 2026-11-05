@@ -10,8 +10,6 @@ const UUID_SESSION = '22222222-2222-2222-2222-222222222222';
 // built inside mechanicMiddleware.ts matches.
 const hoisted = vi.hoisted(() => {
   process.env.AUTHENTIK_URL = 'https://authentik.example.com';
-  process.env.AUTHENTIK_APP_SLUG = 'autofik';
-  process.env.AUTHENTIK_CLIENT_ID = 'test-client-id';
   process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG = 'autofik-mechanic';
   process.env.AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID = 'test-mechanic-client-id';
 
