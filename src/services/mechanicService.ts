@@ -106,5 +106,4 @@ export class MechanicService {
   async getProfile(mechanicId: string): Promise<MechanicProfile | null> {
     return await this.profileRepository.findOne({ where: { mechanicId } });
   }
-
 }

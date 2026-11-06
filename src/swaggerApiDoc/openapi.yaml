@@ -217,6 +217,22 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Get the authenticated mechanic's verify tokens
       responses: { '200': { description: Verify tokens returned } }
+  /api/mechanic/verify-billing/token:
+    get:
+      tags: [Mechanic Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Verify billing token eligibility
+      responses:
+        '200': { description: Billing token verification returned }
+        '401': { description: Mechanic OTP verification is incomplete }
+  /api/mechanic/verify-billing/profile:
+    get:
+      tags: [Mechanic Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Verify billing profile eligibility
+      responses:
+        '200': { description: Billing profile returned }
+        '401': { description: Billing verification is incomplete }
   /webhook/authentik/sms:
     post:
       tags: [Webhook]

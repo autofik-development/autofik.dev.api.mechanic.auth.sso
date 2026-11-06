@@ -42,5 +42,4 @@ export class MechanicRatingLog {
   @ManyToOne(() => Mechanic, (mechanic) => mechanic.ratingLogs, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'mechanic_id' })
   mechanic?: Mechanic;
-
 }
