@@ -123,21 +123,6 @@ describe('AuthentikClient', () => {
     });
   });
 
-  describe('mechanic_freeland_* overrides', () => {
-    it('prefers mechanic_freeland_clientId/Secret/redirectUri over the base fields', async () => {
-      const client = new AuthentikClient({
-        ...baseConfig,
-        mechanic_freeland_clientId: 'mf-client',
-        mechanic_freeland_clientSecret: 'mf-secret',
-        mechanic_freeland_redirectUri: 'https://mf.example.com/cb',
-      });
-
-      const url = client.buildAuthUrl('state-1');
-      expect(url).toContain('client_id=mf-client');
-      expect(url).toContain(encodeURIComponent('https://mf.example.com/cb'));
-    });
-  });
-
   describe('registerUserByEmailProvider', () => {
     it('creates a new user and sets the password', async () => {
       hoisted.mockPost

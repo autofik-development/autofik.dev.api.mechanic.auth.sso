@@ -9,7 +9,6 @@ import {
   Check,
 } from 'typeorm';
 import { Mechanic } from './mechanic';
-import { User } from './user';
 
 // One row per completed SOS job rated by a user. sos_id is an external
 // reference — SOS/booking lifecycle is owned by another service, this table
@@ -43,8 +42,4 @@ export class MechanicRatingLog {
   @ManyToOne(() => Mechanic, (mechanic) => mechanic.ratingLogs, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'mechanic_id' })
   mechanic?: Mechanic;
-
-  @ManyToOne(() => User, (user) => user.ratingLogs, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user?: User;
 }

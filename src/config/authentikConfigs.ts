@@ -56,9 +56,6 @@ export interface AuthentikConfig {
   clientId?: string;
   clientSecret?: string;
   redirectUri?: string;
-  mechanic_freeland_clientId?: string;
-  mechanic_freeland_clientSecret?: string;
-  mechanic_freeland_redirectUri?: string;
   apiToken?: string;
 }
 
@@ -125,15 +122,15 @@ export class AuthentikClient {
   }
 
   private get clientId(): string {
-    return this.config.mechanic_freeland_clientId || this.config.clientId || '';
+    return this.config.clientId || '';
   }
 
   private get clientSecret(): string {
-    return this.config.mechanic_freeland_clientSecret || this.config.clientSecret || '';
+    return this.config.clientSecret || '';
   }
 
   private get redirectUri(): string {
-    return this.config.mechanic_freeland_redirectUri || this.config.redirectUri || '';
+    return this.config.redirectUri || '';
   }
 
   private getAuthHeader() {

@@ -27,7 +27,6 @@ on:
         default: full-performance
         options:
           - full-performance
-          - user-auth-journey
           - mechanic-auth-journey
           - health
 

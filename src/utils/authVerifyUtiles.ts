@@ -4,8 +4,7 @@ import type { Request } from 'express';
 import { UUID_RE } from './errorsUtiles';
 
 const baseUrl = (process.env.AUTHENTIK_URL || '').replace(/\/$/, '');
-const slug = process.env.AUTHENTIK_APP_SLUG || 'authentik-user';
-const mechanicSlug = process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG || '';
+const slug = process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG || '';
 
 // Signing keys are cached per kid. jwks-rsa's default 10 minutes meant a
 // JWKS download from Authentik, over the public internet, every 10 minutes,
@@ -14,21 +13,12 @@ const mechanicSlug = process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG || '';
 // still fetched the first time a token signed with it shows up.
 const JWKS_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-const jwksClient = jwksRsa({
+const mechanicJwksClient = jwksRsa({
   jwksUri: `${baseUrl}/application/o/${slug}/jwks/`,
   cache: true,
   cacheMaxAge: JWKS_CACHE_MAX_AGE_MS,
   rateLimit: true,
 });
-
-const mechanicJwksClient = mechanicSlug
-  ? jwksRsa({
-      jwksUri: `${baseUrl}/application/o/${mechanicSlug}/jwks/`,
-      cache: true,
-      cacheMaxAge: JWKS_CACHE_MAX_AGE_MS,
-      rateLimit: true,
-    })
-  : null;
 
 export async function verifyAuthentikJwt(
   token: string,
@@ -39,17 +29,12 @@ export async function verifyAuthentikJwt(
   const kid = (decoded?.header as jwt.JwtHeader)?.kid;
 
   const expectedIssuer = issuer || `${baseUrl}/application/o/${slug}/`;
-  const client =
-    mechanicJwksClient && issuer?.startsWith(`${baseUrl}/application/o/${mechanicSlug}/`)
-      ? mechanicJwksClient
-      : jwksClient;
-
-  const signingKey = await client.getSigningKey(kid);
+  const signingKey = await mechanicJwksClient.getSigningKey(kid);
   const publicKey = signingKey.getPublicKey();
 
   return jwt.verify(token, publicKey, {
     issuer: expectedIssuer,
-    audience: audience || process.env.AUTHENTIK_CLIENT_ID,
+    audience: audience || process.env.AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID,
   }) as Record<string, unknown>;
 }
 
