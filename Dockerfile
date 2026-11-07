@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install ALL dependencies (including devDependencies for compilation)
-RUN npm install
+RUN npm ci
 
 # ===================================================
 # Stage 2: Build / Compile the application
