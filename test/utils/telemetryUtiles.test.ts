@@ -12,12 +12,12 @@ import {
 } from '@opentelemetry/api';
 import { ExportResult, ExportResultCode, RPCType, setRPCMetadata } from '@opentelemetry/core';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   ReadableSpan,
   SimpleSpanProcessor,
   SpanExporter,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 
 import {
   QueryRedactionSpanProcessor,
@@ -71,8 +71,8 @@ const SPAN_ID = 'b7ad6b7169203331';
 
 function recordingTracer() {
   const exporter = new InMemorySpanExporter();
-  const provider = new BasicTracerProvider({
-    spanProcessors: [new QueryRedactionSpanProcessor(), new SimpleSpanProcessor(exporter)],
+  const provider = new TracerProvider({
+    spanProcessors: [new QueryRedactionSpanProcessor(), new SimpleSpanProcessor({ exporter })],
   });
   return { exporter, tracer: provider.getTracer('telemetry-utiles-test') };
 }
