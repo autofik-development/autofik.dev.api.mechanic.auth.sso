@@ -1,7 +1,3 @@
-export * from './userAuthIdentity';
-export * from './userDevice';
-export * from './userGarageOperatingHours';
-export * from './userGarageProfile';
 export * from './mechanic';
 export * from './mechanicAuthIdentity';
 export * from './mechanicProfile';
@@ -14,9 +10,3 @@ export * from './mechanicDevice';
 export * from './mechanicVerifyOtp';
 export * from './mechanicVerifyProfile';
 export * from './mechanicVerifyToken';
-export * from './user';
-export * from './userProfile';
-export * from './userVehicle';
-export * from './userVerifyOtp';
-export * from './userVerifyProfile';
-export * from './userVerifyToken';

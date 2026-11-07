@@ -9,13 +9,7 @@ import express, { Express } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
-import {
-  userRouter,
-  webhookRouter,
-  verifyTokenRouter,
-  mechanicRouter,
-  mechanicVerifyTokenRouter,
-} from './routers';
+import { webhookRouter, mechanicRouter, mechanicVerifyTokenRouter } from './routers';
 import { AppDataSource, getRedisClient } from './config';
 import { ApiResponse } from './utils';
 import { languageMiddleware } from './middleware/languageMiddleware';
@@ -72,7 +66,6 @@ export function createApp(): Express {
     setupSwagger(app);
   }
 
-  app.use('/api/user', userRouter, verifyTokenRouter);
   app.use('/api/mechanic', mechanicRouter, mechanicVerifyTokenRouter);
   app.use('/webhook', webhookRouter);
   // Health check endpoint
@@ -127,10 +120,6 @@ async function startServer() {
     // Validate env vars at startup
     requireEnvVar('REDIS_URL');
     requireEnvVar('AUTHENTIK_URL');
-    requireEnvVar('AUTHENTIK_APP_SLUG');
-    requireEnvVar('AUTHENTIK_CLIENT_ID');
-    requireEnvVar('AUTHENTIK_CLIENT_SECRET');
-    requireEnvVar('AUTHENTIK_REDIRECT_URI');
     requireEnvVar('AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID');
     requireEnvVar('AUTHENTIK_MECHANIC_FREELAND_CLIENT_SECRET');
     requireEnvVar('AUTHENTIK_MECHANIC_FREELAND_REDIRECT_URI');

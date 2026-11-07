@@ -7,14 +7,15 @@ const hoisted = vi.hoisted(() => {
   return { mockDataSourceCtor };
 });
 
-vi.mock('typeorm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('typeorm')>();
-  return { ...actual, DataSource: hoisted.mockDataSourceCtor };
+vi.mock('typeorm', () => {
+  return { DataSource: hoisted.mockDataSourceCtor };
 });
 
 vi.mock('dotenv', () => ({
   default: { config: vi.fn() },
 }));
+
+vi.mock('../../src/entities', () => ({}));
 
 describe('postgresqlConfigs', () => {
   const ORIGINAL_ENV = process.env;

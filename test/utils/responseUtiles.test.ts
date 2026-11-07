@@ -146,13 +146,13 @@ describe('ApiResponse', () => {
     it('includes the per-endpoint state slug when given, alongside details', () => {
       const { res, json } = makeRes();
 
-      ApiResponse.error(res, 'Downstream timeout', 'GATEWAY_TIMEOUT', 504, undefined, 'user_otp_resend');
+      ApiResponse.error(res, 'Downstream timeout', 'GATEWAY_TIMEOUT', 504, undefined, 'mechanic_otp_resend');
 
       expect(json).toHaveBeenCalledWith({
         status: 'error',
         message: 'Downstream timeout',
         code: 'GATEWAY_TIMEOUT',
-        state: 'user_otp_resend',
+        state: 'mechanic_otp_resend',
         details: undefined,
       });
     });
@@ -161,13 +161,13 @@ describe('ApiResponse', () => {
       const success = makeRes();
       const failure = makeRes();
 
-      ApiResponse.success(success.res, { ok: true }, 'ok', 'OK', 200, 'user_otp_resend');
-      ApiResponse.error(failure.res, 'boom', 'INTERNAL_SERVER_ERROR', 500, undefined, 'user_otp_resend');
+      ApiResponse.success(success.res, { ok: true }, 'ok', 'OK', 200, 'mechanic_otp_resend');
+      ApiResponse.error(failure.res, 'boom', 'INTERNAL_SERVER_ERROR', 500, undefined, 'mechanic_otp_resend');
 
       const successPayload = success.json.mock.calls[0][0];
       const failurePayload = failure.json.mock.calls[0][0];
-      expect(successPayload.state).toBe('user_otp_resend');
-      expect(failurePayload.state).toBe('user_otp_resend');
+      expect(successPayload.state).toBe('mechanic_otp_resend');
+      expect(failurePayload.state).toBe('mechanic_otp_resend');
     });
   });
 
