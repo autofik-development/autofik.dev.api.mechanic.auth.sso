@@ -253,9 +253,9 @@ export class MechanicAuthentikServiceUtiles {
       };
       this.client = new AuthentikClient({
         baseUrl: env('AUTHENTIK_URL'),
-        mechanic_freeland_clientId: env('AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID'),
-        mechanic_freeland_clientSecret: env('AUTHENTIK_MECHANIC_FREELAND_CLIENT_SECRET'),
-        mechanic_freeland_redirectUri: env('AUTHENTIK_MECHANIC_FREELAND_REDIRECT_URI'),
+        clientId: env('AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID'),
+        clientSecret: env('AUTHENTIK_MECHANIC_FREELAND_CLIENT_SECRET'),
+        redirectUri: env('AUTHENTIK_MECHANIC_FREELAND_REDIRECT_URI'),
         apiToken: env('AUTHENTIK_API_TOKEN'),
       });
     }

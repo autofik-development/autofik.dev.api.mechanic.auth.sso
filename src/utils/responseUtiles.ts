@@ -15,7 +15,7 @@ export interface ApiSuccessResponse<T = unknown> {
   status: 'success';
   message: string;
   code: string;
-  // Fixed per-endpoint slug (e.g. 'user_otp_verify_sms'), the same across
+  // Fixed per-endpoint slug (e.g. 'mechanic_otp_verify_sms'), the same across
   // success/failure/error for that endpoint — lets a log line or an error
   // payload alone identify which endpoint produced it, for correlating with
   // a trace later (Jaeger etc.) without re-deriving it from the URL/route.

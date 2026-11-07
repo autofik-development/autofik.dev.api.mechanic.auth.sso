@@ -18,7 +18,6 @@ const hoisted = vi.hoisted(() => ({
   mockLogout: vi.fn(async () => undefined),
   mockLogoutAllDevices: vi.fn(async () => undefined),
   mockHandleBackchannelLogout: vi.fn(async () => undefined),
-  mockVerifyGarageCode: vi.fn(async () => ({ verified: true })),
   mockBuildOAuthUrl: vi.fn(async () => 'https://auth.example.com'),
   mockHandleOAuthCallback: vi.fn(async () => ({ accessToken: 'jwt', refreshToken: 'rt' })),
   mockVerifyLogoutToken: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
@@ -38,7 +37,6 @@ vi.mock('../../src/services/mechanicAuthService', () => ({
       handleBackchannelLogout: hoisted.mockHandleBackchannelLogout,
       buildOAuthUrl: hoisted.mockBuildOAuthUrl,
       handleOAuthCallback: hoisted.mockHandleOAuthCallback,
-      verifyGarageCode: hoisted.mockVerifyGarageCode,
     };
   }),
 }));
@@ -55,7 +53,6 @@ vi.mock('../../src/utils', () => ({
   },
   ErrorCodeUtiles: {
     INVALID_TOKEN: { message: 'Invalid or expired token', code: 'INVALID_TOKEN' },
-    INVALID_GARAGE_CODE: { message: 'Invalid garage code', code: 'INVALID_GARAGE_CODE' },
   },
   ApiResponse: {
     success: vi.fn((res: Response, data: unknown, _msg: string, code: string) =>
@@ -600,66 +597,6 @@ describe('MechanicLoginController', () => {
       );
 
       consoleSpy.mockRestore();
-    });
-  });
-
-  describe('verifyGarageCode', () => {
-    it('returns 400 when garageCode is missing', async () => {
-      const controller = new MechanicLoginController();
-      const req = { body: {} } as unknown as Request;
-      const { res, status } = makeRes();
-
-      await controller.verifyGarageCode(req, res);
-
-      expect(status).toHaveBeenCalledWith(400);
-      expect(hoisted.mockVerifyGarageCode).not.toHaveBeenCalled();
-    });
-
-    it('calls verifyGarageCode and returns success', async () => {
-      hoisted.mockVerifyGarageCode.mockResolvedValue({ verified: true });
-
-      const controller = new MechanicLoginController();
-      const req = { body: { garageCode: 'GARAGE-123' } } as unknown as Request;
-      const { res, status, json } = makeRes();
-
-      await controller.verifyGarageCode(req, res);
-
-      expect(hoisted.mockVerifyGarageCode).toHaveBeenCalledWith('GARAGE-123');
-      expect(status).toHaveBeenCalledWith(200);
-      expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'GARAGE_VERIFY_SUCCESS' }));
-    });
-
-    it('treats a missing request body as an empty object', async () => {
-      const controller = new MechanicLoginController();
-      const req = {} as unknown as Request;
-      const { res, status } = makeRes();
-
-      await controller.verifyGarageCode(req, res);
-
-      expect(status).toHaveBeenCalledWith(400);
-      expect(hoisted.mockVerifyGarageCode).not.toHaveBeenCalled();
-    });
-
-    it('returns the AuthError response when verifyGarageCode throws an AuthError', async () => {
-      const { AuthError } = await import('../../src/utils');
-      hoisted.mockVerifyGarageCode.mockRejectedValueOnce(
-        new AuthError('INVALID_GARAGE_CODE', 400, 'Invalid garage code'),
-      );
-
-      const controller = new MechanicLoginController();
-      const req = { body: { garageCode: 'BAD-CODE' } } as unknown as Request;
-      const { res, status, json } = makeRes();
-
-      await controller.verifyGarageCode(req, res);
-
-      expect(status).toHaveBeenCalledWith(400);
-      expect(json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'failure',
-          message: 'Invalid garage code',
-          code: 'INVALID_GARAGE_CODE',
-        }),
-      );
     });
   });
 

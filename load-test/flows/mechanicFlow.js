@@ -1,7 +1,6 @@
 // Full /api/mechanic journey: OTP login -> profile verification/info -> skill-service ->
 // location -> session refresh -> logout. Same TELEGRAM_GATEWAY_TEST=true
-// requirement and Authentik dependency as flows/userFlow.js — see there for
-// details.
+// requirement and Authentik dependency as the former user journey.
 import http from 'k6/http';
 import { check, group } from 'k6';
 import { BASE_URL, JSON_HEADERS, authHeaders } from '../lib/http.js';

@@ -1,14 +1,13 @@
 import { vi } from 'vitest';
 
 // The one Authentik (OIDC provider) boundary integration tests mock — every
-// caller (userAuthService, userProfileController, mechanic equivalents)
-// constructs its own `new AuthentikServiceUtiles()`, and setupEnv.ts's
+// mechanic auth service constructs its own `new MechanicAuthentikServiceUtiles()`, and setupEnv.ts's
 // `vi.mock` replaces that constructor with one that always returns this same
 // object, so every instance in a test run shares — and every test file can
 // configure/assert on — these same mock functions.
 export const authentikMocks = {
-  provisionUser: vi.fn(async (_phone: string, userId: string) => ({
-    authentikSub: `ak-${userId}`,
+  provisionMechanic: vi.fn(async (_phone: string, mechanicId: string) => ({
+    authentikUserId: `ak-${mechanicId}`,
   })),
   getTokensForUser: vi.fn(async () => ({
     accessToken: 'integration-test-access-token',

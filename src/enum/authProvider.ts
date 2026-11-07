@@ -3,17 +3,8 @@ export enum AuthProvider {
   FACEBOOK = 'facebook',
   PHONE = 'phone',
 }
-export enum UserStatus {
-  ACTIVE = 'active',
-  PENDING = 'pending',
-  SUSPENDED = 'suspended',
-}
-
 export enum Role {
-  USER = 'user',
-  ADMIN = 'admin',
   MECHANIC = 'mechanic',
-  GARAGE = 'garage',
 }
 
 export enum LoginType {

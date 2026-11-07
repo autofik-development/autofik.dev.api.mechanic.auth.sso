@@ -10,7 +10,6 @@ function makeController(methodNames: string[]) {
 
 vi.mock('../../src/controller', () => ({
   MechanicLoginController: makeController([
-    'verifyGarageCode',
     'authStart',
     'authCallback',
     'requestTelegramOtp',
@@ -70,7 +69,6 @@ describe('mechanic router', () => {
     const registered = routes();
 
     expect(registered).toEqual([
-      { path: '/garage/code/verify', methods: ['post'] },
       { path: '/auth/start', methods: ['get'] },
       { path: '/auth/callback', methods: ['get'] },
       { path: '/otp/request', methods: ['post'] },

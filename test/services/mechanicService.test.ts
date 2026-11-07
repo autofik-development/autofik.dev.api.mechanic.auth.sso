@@ -12,9 +12,6 @@ const hoisted = vi.hoisted(() => ({
     create: vi.fn((x: unknown) => x),
     save: vi.fn(async (x: Record<string, unknown>) => ({ id: 'profile-1', ...x })),
   },
-  garageRepo: {
-    findOne: vi.fn(async (): Promise<any> => null),
-  },
 }));
 
 vi.mock('../../src/config', () => ({
@@ -25,8 +22,6 @@ vi.mock('../../src/config', () => ({
           return hoisted.mechanicRepo;
         case 'MechanicProfile':
           return hoisted.profileRepo;
-        case 'GarageProfile':
-          return hoisted.garageRepo;
         default:
           throw new Error(`Unexpected entity requested: ${entity.name}`);
       }
@@ -54,7 +49,6 @@ describe('MechanicService', () => {
       id: 'profile-1',
       ...x,
     }));
-    hoisted.garageRepo.findOne.mockResolvedValue(null);
     service = new MechanicService();
   });
 
@@ -148,17 +142,6 @@ describe('MechanicService', () => {
       );
     });
 
-    it('honors an explicitly provided mechanicType', async () => {
-      await service.createWithPhone(
-        '0123456789',
-        LoginType.TELEGRAM,
-        MechanicType.UNDER_GARAGE,
-      );
-
-      expect(hoisted.mechanicRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ mechanicType: MechanicType.UNDER_GARAGE }),
-      );
-    });
   });
 
   describe('createFreelanceProfile', () => {
@@ -225,29 +208,4 @@ describe('MechanicService', () => {
     });
   });
 
-  describe('findGarageByCode', () => {
-    it('returns the garage profile when found', async () => {
-      const garage = { id: 'garage-1', garageCode: 'GAR-1' };
-      hoisted.garageRepo.findOne.mockResolvedValue(garage);
-
-      const result = await service.findGarageByCode('GAR-1');
-
-      expect(hoisted.garageRepo.findOne).toHaveBeenCalledWith({ where: { garageCode: 'GAR-1' } });
-      expect(result).toEqual(garage);
-    });
-
-    it('returns null when no garage matches the code', async () => {
-      const result = await service.findGarageByCode('no-such-code');
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('linkToGarage', () => {
-    it('links the mechanic to the garage', async () => {
-      await service.linkToGarage('mechanic-1', 'garage-1');
-      expect(hoisted.mechanicRepo.update).toHaveBeenCalledWith('mechanic-1', {
-        garageId: 'garage-1',
-      });
-    });
-  });
 });

@@ -6,8 +6,8 @@ import jwt from 'jsonwebtoken';
 // constants are computed with the right values.
 const hoisted = vi.hoisted(() => {
   process.env.AUTHENTIK_URL = 'https://authentik.example.com';
-  process.env.AUTHENTIK_APP_SLUG = 'autofik';
-  process.env.AUTHENTIK_CLIENT_ID = 'test-client-id';
+  process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG = 'autofik-mechanic';
+  process.env.AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID = 'test-mechanic-client-id';
 
   return {
     mockGetSigningKey: vi.fn(),
@@ -23,8 +23,8 @@ import { verifyLogoutToken, extractNonUuidBearer } from '../../src/utils/authVer
 // The JWKS mock returns this string as the "public key"; we sign test tokens
 // with the same string (HS256) so jwt.verify passes natively.
 const JWKS_TEST_SECRET = 'test-jwks-signing-secret';
-const ISSUER = 'https://authentik.example.com/application/o/autofik/';
-const AUDIENCE = 'test-client-id';
+const ISSUER = 'https://authentik.example.com/application/o/autofik-mechanic/';
+const AUDIENCE = 'test-mechanic-client-id';
 
 const BCL_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 

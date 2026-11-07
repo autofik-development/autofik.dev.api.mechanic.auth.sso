@@ -1,14 +1,9 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { MoreThan, Repository } from 'typeorm';
-import { AppDataSource, getRedisClient } from '../config';
-import { User, VerifyToken } from '../entities';
-import { TokenStatus } from '../enum';
-
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+import { getRedisClient } from '../config';
 
 // Display timezone for user-facing timestamps. UTC+7 (Indochina Time) matches
-// the OTP, profile, and vehicle timestamps elsewhere in the API.
+// the OTP and profile timestamps elsewhere in the API.
 const LOCAL_TZ_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 // Wire format for token/session expiry timestamps ("YYYY-MM-DD HH:mm:ss" in
@@ -114,7 +109,7 @@ export async function resolveAccessTokenSession(accessToken: string): Promise<st
 //
 // The old key is set to the revoked sentinel rather than deleted — a missing
 // binding drops requireAuth into its legacy preferred_username fallback, which
-// matches any live session for the user and would resurrect the token.
+// matches any live session for the mechanic and would resurrect the token.
 //
 // The sentinel has to outlive the token it revokes, or the token comes back
 // once the key expires. This function never sees the token value (only its
@@ -193,9 +188,9 @@ export async function takeAuthentikTokenPk(sessionId: string): Promise<number | 
 }
 
 // ── Back-channel logout self-suppression ────────────────────────────────────
-// Our own logout flows delete the user's Authentik sessions, which makes
+// Our own logout flows delete the mechanic's Authentik sessions, which makes
 // Authentik POST a back-channel logout_token right back at us. Without this
-// flag that notification would revoke ALL of the user's local sessions,
+// flag that notification would revoke ALL of the mechanic's local sessions,
 // silently turning per-device logout into logout-everywhere. The flag marks
 // "we caused this" for a short window so the handler can ignore the echo.
 //
@@ -206,24 +201,24 @@ export async function takeAuthentikTokenPk(sessionId: string): Promise<number | 
 
 const BCL_SUPPRESS_TTL_SECONDS = 30;
 
-function bclSuppressKey(userId: string): string {
-  return `bcl:suppress:${userId}`;
+function bclSuppressKey(mechanicId: string): string {
+  return `bcl:suppress:${mechanicId}`;
 }
 
 export async function suppressBackchannelLogout(
-  userId: string,
+  mechanicId: string,
   ttlSeconds = BCL_SUPPRESS_TTL_SECONDS,
 ): Promise<void> {
   try {
-    await withTimeout(getRedisClient().set(bclSuppressKey(userId), '1', 'EX', ttlSeconds));
+    await withTimeout(getRedisClient().set(bclSuppressKey(mechanicId), '1', 'EX', ttlSeconds));
   } catch {
     // best-effort
   }
 }
 
-export async function isBackchannelLogoutSuppressed(userId: string): Promise<boolean> {
+export async function isBackchannelLogoutSuppressed(mechanicId: string): Promise<boolean> {
   try {
-    return (await withTimeout(getRedisClient().get(bclSuppressKey(userId)))) !== null;
+    return (await withTimeout(getRedisClient().get(bclSuppressKey(mechanicId)))) !== null;
   } catch {
     return false;
   }
@@ -234,171 +229,4 @@ export interface AccessTokenPayload {
   deviceId: string;
   role: string;
   sessionId: string;
-}
-
-export interface IssuedTokens {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  sessionId: string;
-  sessionExpiresAt: string;
-}
-
-export class SessionServiceUtiles {
-  private repo: Repository<VerifyToken>;
-  private userRepo: Repository<User>;
-
-  constructor() {
-    this.repo = AppDataSource.getRepository(VerifyToken);
-    this.userRepo = AppDataSource.getRepository(User);
-  }
-
-  async issueTokens(
-    user: User,
-    deviceId: string,
-    oauthRefreshToken: string,
-    authentikToken: string,
-    opts?: { profileVerify?: boolean; expiresIn?: number; authentikSessionUuid?: string },
-  ): Promise<IssuedTokens> {
-    // Revoke the bound access token of any session being replaced so the old
-    // AT is rejected even via the legacy fallback when Redis was unavailable at
-    // the moment of re-login. Best-effort: if Redis is down the forward binding
-    // (AT hash → sessionId) will also be unresolvable, so the legacy fallback
-    // is the only risk path — acceptable given the narrow Redis-down window.
-    try {
-      const old = await this.repo.find({ where: { userId: user.id, deviceId } });
-      await Promise.all(old.map((s) => revokeBoundAccessToken(s.id)));
-    } catch (err) {
-      console.warn('[issueTokens] Failed to revoke old access token on re-login (best-effort)', {
-        err,
-        userId: user.id,
-        deviceId,
-      });
-    }
-    await this.repo.delete({ userId: user.id, deviceId });
-
-    // Capture the OIDC claims from the freshly minted token. Back-channel
-    // logout_tokens identify their target only by `sub` (hashed user id, not
-    // queryable via the Authentik API) and `sid` (this login's Authentik
-    // session) — storing both at issue time is the only reliable mapping.
-    let claims: { sub?: string; sid?: string } | null = null;
-    try {
-      claims = jwt.decode(authentikToken) as { sub?: string; sid?: string } | null;
-    } catch (err) {
-      console.warn(
-        '[issueTokens] Failed to decode Authentik token for sid/sub capture (best-effort)',
-        { err },
-      );
-    }
-
-    const record = this.repo.create({ userId: user.id, deviceId });
-    record.refreshToken = oauthRefreshToken;
-    record.authentikSid = claims?.sid ?? null;
-    record.authentikSessionUuid = opts?.authentikSessionUuid ?? null;
-    record.otpVerify = true;
-    record.profileVerify = opts?.profileVerify ?? false;
-    record.status =
-      record.otpVerify && record.profileVerify ? TokenStatus.SUCCESS : TokenStatus.UNAUTH;
-    record.expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-
-    const saved = await this.repo.save(record);
-
-    if (claims?.sub && user.authentikSub !== claims.sub) {
-      try {
-        await this.userRepo.update(user.id, { authentikSub: claims.sub });
-      } catch {
-        // best-effort — back-channel logout falls back to a warn-and-skip
-      }
-    }
-
-    const expiresInSeconds = opts?.expiresIn ?? 30 * 60;
-    await bindAccessTokenToSession(authentikToken, saved.id, expiresInSeconds);
-
-    return {
-      accessToken: authentikToken,
-      accessTokenExpiresAt: formatLocalTimestamp(new Date(Date.now() + expiresInSeconds * 1000)),
-      sessionId: saved.id,
-      sessionExpiresAt: formatLocalTimestamp(record.expiresAt as Date),
-    };
-  }
-
-  async findByUserAndDevice(userId: string, deviceId: string): Promise<VerifyToken | null> {
-    return await this.repo.findOne({ where: { userId, deviceId } });
-  }
-
-  // Deliberately unfiltered by status: callers must distinguish "sid belongs
-  // to an already-revoked session" (stale notification — ignore) from "sid
-  // never seen" (token predates sid capture — broader fallback applies).
-  async findByAuthentikSid(authentikSid: string): Promise<VerifyToken | null> {
-    return await this.repo.findOne({ where: { authentikSid } });
-  }
-
-  async findById(sessionId: string): Promise<VerifyToken | null> {
-    return await this.repo.findOne({
-      where: { id: sessionId, status: TokenStatus.SUCCESS, expiresAt: MoreThan(new Date()) },
-      relations: { user: true },
-    });
-  }
-
-  async setProfileVerified(sessionId: string): Promise<void> {
-    await this.repo.update(sessionId, { profileVerify: true });
-    await this.reapplyStatus(sessionId);
-  }
-
-  async updateProfileVerify(sessionId: string, profileVerify: boolean): Promise<void> {
-    await this.repo.update(sessionId, { profileVerify });
-    await this.reapplyStatus(sessionId);
-  }
-
-  private async reapplyStatus(sessionId: string): Promise<void> {
-    const current = await this.repo.findOne({ where: { id: sessionId } });
-    if (!current) return;
-    const next =
-      current.otpVerify && current.profileVerify ? TokenStatus.SUCCESS : TokenStatus.UNAUTH;
-    if (current.status !== next) {
-      await this.repo.update(sessionId, { status: next });
-    }
-  }
-
-  async updateRefreshToken(sessionId: string, newRefreshToken: string): Promise<void> {
-    await this.repo.update(sessionId, { refreshToken: newRefreshToken });
-  }
-
-  // Keeps verify_token.authentik_sid aligned with the newest access token for
-  // this session. On refresh the sid is normally stable, but once the
-  // underlying Authentik session self-expires a refreshed token can carry a
-  // different sid — without this, a later back-channel notification would stop
-  // matching by sid and fall back to user-wide revocation. Best-effort: a
-  // decode failure leaves the stored sid unchanged.
-  async syncAuthentikSid(sessionId: string, accessToken: string): Promise<void> {
-    let sid: string | undefined;
-    try {
-      sid = (jwt.decode(accessToken) as { sid?: string } | null)?.sid;
-    } catch {
-      return;
-    }
-    if (sid) {
-      await this.repo.update(sessionId, { authentikSid: sid });
-    }
-  }
-
-  async extendExpiry(sessionId: string): Promise<Date> {
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-    await this.repo.update(sessionId, { expiresAt });
-    return expiresAt;
-  }
-
-  async revoke(sessionId: string): Promise<void> {
-    await this.repo.update(sessionId, {
-      status: TokenStatus.UNAUTH,
-      refreshToken: null,
-      isLogout: true,
-    });
-  }
-
-  async revokeAllForUser(userId: string): Promise<void> {
-    await this.repo.update(
-      { userId, status: TokenStatus.SUCCESS },
-      { status: TokenStatus.UNAUTH, refreshToken: null, isLogout: true },
-    );
-  }
 }

@@ -22,16 +22,6 @@ export const ErrorCodeUtiles = {
     statusCode: 401,
     message: 'Invalid username or password',
   },
-  USER_NOT_FOUND: {
-    code: 'USER_NOT_FOUND',
-    statusCode: 404,
-    message: 'User not found',
-  },
-  USER_ALREADY_EXISTS: {
-    code: 'USER_ALREADY_EXISTS',
-    statusCode: 409,
-    message: 'User already exists',
-  },
   INVALID_TOKEN: {
     code: 'INVALID_TOKEN',
     statusCode: 401,
@@ -47,16 +37,6 @@ export const ErrorCodeUtiles = {
     statusCode: 503,
     message: 'Failed to connect to Authentik server',
   },
-  VEHICLE_NOT_FOUND: {
-    code: 'VEHICLE_NOT_FOUND',
-    statusCode: 404,
-    message: 'Vehicle not found',
-  },
-  VEHICLE_FORBIDDEN: {
-    code: 'VEHICLE_FORBIDDEN',
-    statusCode: 403,
-    message: 'Access denied',
-  },
   SMS_GATEWAY_ERROR: {
     code: 'SMS_GATEWAY_ERROR',
     statusCode: 502,
@@ -66,11 +46,6 @@ export const ErrorCodeUtiles = {
     code: 'TELEGRAM_GATEWAY_ERROR',
     statusCode: 502,
     message: 'Failed to reach the Telegram gateway',
-  },
-  INVALID_GARAGE_CODE: {
-    code: 'INVALID_GARAGE_CODE',
-    statusCode: 404,
-    message: 'Invalid garage code',
   },
   INVALID_SERVICE_CODE: {
     code: 'INVALID_SERVICE_CODE',
