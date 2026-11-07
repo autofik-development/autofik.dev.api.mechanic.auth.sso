@@ -15,7 +15,7 @@ import type {
   Span as SdkSpan,
   SpanExporter,
   SpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 
 // Shared tracer for calls this service makes out to external systems
 // (Telegram Gateway, Authentik). Kept separate from the auto-instrumentation

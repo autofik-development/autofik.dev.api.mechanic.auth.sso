@@ -14,7 +14,7 @@ import {
   BatchSpanProcessor,
   ParentBasedSampler,
   TraceIdRatioBasedSampler,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { resourceFromAttributes } from '@opentelemetry/resources';
@@ -66,7 +66,9 @@ if (!isTest) {
       ? [
           // Ahead of the batch processor, so nothing is queued unscrubbed.
           new QueryRedactionSpanProcessor(),
-          new BatchSpanProcessor(new QuietSpanExporter(new OTLPTraceExporter({ url: endpoint }))),
+          new BatchSpanProcessor({
+            exporter: new QuietSpanExporter(new OTLPTraceExporter({ url: endpoint })),
+          }),
         ]
       : [],
     // Traces only. Left unset, NodeSDK also starts OTLP metric and log
