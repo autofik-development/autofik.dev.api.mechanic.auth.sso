@@ -73,9 +73,7 @@ else
   OVERALL_TEXT="Test Run Failed"
 fi
 
-RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
-
-TEXT=$'\n'"${OVERALL_EMOJI} <b>${OVERALL_TEXT}</b>"$'\n\n'"Repository: ${GITHUB_REPOSITORY:-}"$'\n'"Branch: ${GITHUB_REF_NAME:-}"$'\n'"Triggered by: ${GITHUB_ACTOR:-}"$'\n\n'"${UNIT_EMOJI} <b>Unit Tests</b>: ${UNIT_SUMMARY}"$'\n'"${INTEGRATION_EMOJI} <b>Integration Tests</b>: ${INTEGRATION_SUMMARY}"$'\n\n'"📊 <b>Coverage</b>"$'\n'"${COVERAGE_LINE}"$'\n\n'"🔗 ${RUN_URL}"
+TEXT=$'\n'"${OVERALL_EMOJI} <b>${OVERALL_TEXT}</b>"$'\n\n'"Repository: ${GITHUB_REPOSITORY:-}"$'\n'"Branch: ${GITHUB_REF_NAME:-}"$'\n'"Triggered by: ${GITHUB_ACTOR:-}"$'\n\n'"${UNIT_EMOJI} <b>Unit Tests</b>: ${UNIT_SUMMARY}"$'\n'"${INTEGRATION_EMOJI} <b>Integration Tests</b>: ${INTEGRATION_SUMMARY}"$'\n\n'"📊 <b>Coverage</b>"$'\n'"${COVERAGE_LINE}"
 
 curl -s -X POST \
   "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
