@@ -42,6 +42,7 @@ export class MechanicVerifyBillingController {
             otpVerify: token.otpVerified,
             isLogout: token.isLogout,
             mechanicId: mechanic.mechanicId,
+            role: mechanic.role,
             serviceCode: mechanic.serviceCode,
           },
         ],

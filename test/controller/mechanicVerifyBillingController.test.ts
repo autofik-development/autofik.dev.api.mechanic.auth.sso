@@ -123,6 +123,7 @@ describe('MechanicVerifyBillingController', () => {
               uuid: 'uuid-1',
               deviceId: 'device-1',
               mechanicId: 'mechanic-1',
+              role: 'mechanic',
             }),
           ],
         }),

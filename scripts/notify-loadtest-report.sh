@@ -47,9 +47,7 @@ else
   METRICS_LINE="No summary file found (k6 may have crashed before writing results)."
 fi
 
-RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
-
-TEXT=$'\n'"${K6_EMOJI} <b>Load Test Report</b>"$'\n\n'"Repository: ${GITHUB_REPOSITORY:-}"$'\n'"Branch: ${GITHUB_REF_NAME:-}"$'\n'"Triggered by: ${GITHUB_ACTOR:-}"$'\n'"Profile: ${PROFILE}"$'\n'"Target: ${TARGET}"$'\n\n'"📊 <b>Metrics</b>"$'\n'"${METRICS_LINE}"$'\n\n'"🔗 ${RUN_URL}"
+TEXT=$'\n'"${K6_EMOJI} <b>Load Test Report</b>"$'\n\n'"Repository: ${GITHUB_REPOSITORY:-}"$'\n'"Branch: ${GITHUB_REF_NAME:-}"$'\n'"Triggered by: ${GITHUB_ACTOR:-}"$'\n'"Profile: ${PROFILE}"$'\n'"Target: ${TARGET}"$'\n\n'"📊 <b>Metrics</b>"$'\n'"${METRICS_LINE}"
 
 curl -s -X POST \
   "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
