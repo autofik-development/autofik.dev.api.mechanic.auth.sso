@@ -30,6 +30,7 @@ const hoisted = vi.hoisted(() => ({
     mechanicId: 'mechanic-123',
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
     updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+    status: 'approved',
     idCardFrontUrl: 'https://s3.amazonaws.com/bucket/kyc/front.jpg',
     idCardBackUrl: 'https://s3.amazonaws.com/bucket/kyc/back.jpg',
   })),
@@ -112,9 +113,7 @@ describe('MechanicInfoController', () => {
       await controller.info(req, res);
 
       expect(status).toHaveBeenCalledWith(401);
-      expect(json).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'INVALID_TOKEN' }),
-      );
+      expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_TOKEN' }));
       expect(hoisted.mockFindById).not.toHaveBeenCalled();
     });
 
@@ -155,6 +154,7 @@ describe('MechanicInfoController', () => {
               mechanicType: 'freelance',
               status: 'active',
               referralCode: 'REF-123',
+              state: 'login',
               profile: expect.objectContaining({
                 fullName: 'John Doe',
                 email: 'john@example.com',
@@ -177,6 +177,28 @@ describe('MechanicInfoController', () => {
       expect(payload.data.mechanic.profile.mechanicId).toBeUndefined();
       expect(payload.data.mechanic.skillService.mechanicId).toBeUndefined();
       expect(payload.data.mechanic.verifyDocument.mechanicId).toBeUndefined();
+    });
+
+    it('returns in_review when uploaded verification documents are pending', async () => {
+      hoisted.mockGetKyc.mockResolvedValueOnce({
+        mechanicId: 'mechanic-123',
+        status: 'pending',
+        selfiePath: 'kyc/selfie.jpg',
+      });
+
+      const controller = new MechanicInfoController();
+      const req = { auth: { sub: 'mechanic-123' } } as unknown as Request;
+      const { res, json } = makeRes();
+
+      await controller.info(req, res);
+
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            mechanic: expect.objectContaining({ state: 'in_review' }),
+          }),
+        }),
+      );
     });
 
     it('returns null nested fields when profile, skillService, verifyDocument and rate are all null', async () => {
@@ -204,7 +226,6 @@ describe('MechanicInfoController', () => {
         }),
       );
     });
-
 
     it('returns 500 with the thrown error message when a service call rejects with an Error', async () => {
       hoisted.mockFindById.mockRejectedValueOnce(new Error('DB unavailable'));

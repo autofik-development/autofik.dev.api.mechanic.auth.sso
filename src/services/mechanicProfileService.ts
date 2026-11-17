@@ -169,6 +169,14 @@ export class MechanicProfileService {
     return hasSkillService && hasKyc && kycStatus === KycStatus.APPROVED;
   }
 
+  async getKycReviewState(mechanicId: string): Promise<KycStatus | null> {
+    const kyc = await this.kycRepository.findOne({ where: { mechanicId } });
+    const hasUploadedDocument = Boolean(
+      kyc?.selfiePath || kyc?.workVideoPath || kyc?.nationalIdPath,
+    );
+    return hasUploadedDocument ? (kyc?.status ?? null) : null;
+  }
+
   async ensureVerificationRecord(mechanicId: string): Promise<boolean> {
     const profile = await this.profileRepository.findOne({ where: { mechanicId } });
 
