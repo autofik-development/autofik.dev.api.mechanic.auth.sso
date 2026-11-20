@@ -25,6 +25,7 @@ const hoisted = vi.hoisted(() => ({
 
   // MechanicProfileService
   mockIsProfileCompleted: vi.fn(),
+  mockIsSkillServiceCompleted: vi.fn(),
   mockGetKycReviewState: vi.fn(),
 
   // MechanicAuthentikServiceUtiles
@@ -161,6 +162,7 @@ vi.mock('../../src/services/mechanicProfileService', () => ({
     return {
       ensureVerificationRecord: hoisted.mockEnsureVerificationRecord,
       isProfileCompleted: hoisted.mockIsProfileCompleted,
+      isSkillServiceCompleted: hoisted.mockIsSkillServiceCompleted,
       getKycReviewState: hoisted.mockGetKycReviewState,
     };
   }),
@@ -232,6 +234,7 @@ describe('MechanicAuthService', () => {
     hoisted.mockFindOrCreateDevice.mockResolvedValue({ id: 'device-id' });
     hoisted.mockEnsureVerificationRecord.mockResolvedValue(true);
     hoisted.mockIsProfileCompleted.mockResolvedValue(true);
+    hoisted.mockIsSkillServiceCompleted.mockResolvedValue(true);
     hoisted.mockGetKycReviewState.mockResolvedValue(null);
     hoisted.mockIssueTokens.mockResolvedValue({
       accessToken: 'jwt-from-authentik',
@@ -634,6 +637,7 @@ describe('MechanicAuthService', () => {
 
     it('returns state=resume_onboarding for an existing mechanic with a finished profile but skill-service/verify-document not done yet', async () => {
       hoisted.mockIsProfileCompleted.mockResolvedValue(true);
+      hoisted.mockIsSkillServiceCompleted.mockResolvedValue(false);
       hoisted.mockEnsureVerificationRecord.mockResolvedValue(false);
       hoisted.mockFindByPhone.mockResolvedValue({
         id: 'mechanic-existing',
@@ -650,6 +654,28 @@ describe('MechanicAuthService', () => {
       });
 
       expect(result.state).toBe('resume_onboarding');
+      expect(result.isNewUser).toBe(false);
+    });
+
+    it('returns state=verify_doc for an existing mechanic with skill-service completed but documents not verified', async () => {
+      hoisted.mockIsProfileCompleted.mockResolvedValue(true);
+      hoisted.mockIsSkillServiceCompleted.mockResolvedValue(true);
+      hoisted.mockEnsureVerificationRecord.mockResolvedValue(false);
+      hoisted.mockFindByPhone.mockResolvedValue({
+        id: 'mechanic-existing',
+        phoneNumber: '+15551234567',
+        loginType: 'telegram',
+        authentikUserId: 'authentik-1',
+      });
+
+      const service = new MechanicAuthService();
+      const result = await service.verifyOtp({
+        phone: '+15551234567',
+        code: '123456',
+        requestId: 'req_1',
+      });
+
+      expect(result.state).toBe('verify_doc');
       expect(result.isNewUser).toBe(false);
     });
 

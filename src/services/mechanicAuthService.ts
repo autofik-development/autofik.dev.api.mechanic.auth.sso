@@ -334,6 +334,7 @@ export class MechanicAuthService {
     // ensure, not just check: a mechanic who completed onboarding while the
     // record write failed gets backfilled here instead of staying unverified.
     const profileVerified = await this.profileService.ensureVerificationRecord(mechanic.id);
+    const skillServiceCompleted = await this.profileService.isSkillServiceCompleted(mechanic.id);
     const kycReviewState = await this.profileService.getKycReviewState(mechanic.id);
 
     // End the previous session at Authentik before issueTokens discards the
@@ -376,9 +377,11 @@ export class MechanicAuthService {
         ? 'register'
         : kycReviewState === KycStatus.PENDING
           ? 'in_review'
-          : !profileVerified
+          : !skillServiceCompleted
             ? 'resume_onboarding'
-            : 'login';
+            : !profileVerified
+              ? 'verify_doc'
+              : 'login';
 
     return {
       state,

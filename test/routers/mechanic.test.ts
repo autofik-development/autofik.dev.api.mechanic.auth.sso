@@ -80,7 +80,7 @@ describe('mechanic router', () => {
       { path: '/logout', methods: ['post'] },
       { path: '/logout/all', methods: ['post'] },
       { path: '/auth/logout', methods: ['post'] },
-      { path: '/verify-profile', methods: ['get'] },
+      { path: '/profile', methods: ['get'] },
       { path: '/info', methods: ['get'] },
       { path: '/all', methods: ['get'] },
       { path: '/:mechanicId/verify-document', methods: ['get'] },
@@ -97,7 +97,7 @@ describe('mechanic router', () => {
   it('protects the setup-scoped routes behind requireAuthForSetup', () => {
     const registered = routes();
     const setupPaths = [
-      '/verify-profile',
+      '/profile',
       '/info',
       '/profile/image',
       '/skill-service',

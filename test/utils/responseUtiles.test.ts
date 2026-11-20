@@ -9,7 +9,7 @@ vi.mock('../../src/utils/telemetryUtiles', () => ({
   traceLogFields: hoisted.mockTraceLogFields,
 }));
 
-import { ApiResponse } from '../../src/utils/responseUtiles';
+import { ApiResponse, flagAppRelease } from '../../src/utils/responseUtiles';
 import { Language } from '../../src/enum';
 
 function makeRes(lang?: Language) {
@@ -20,6 +20,30 @@ function makeRes(lang?: Language) {
 }
 
 describe('ApiResponse', () => {
+  describe('flagAppRelease', () => {
+    const originalAppVersion = process.env.APP_VERSION;
+
+    afterEach(() => {
+      if (originalAppVersion === undefined) {
+        delete process.env.APP_VERSION;
+      } else {
+        process.env.APP_VERSION = originalAppVersion;
+      }
+    });
+
+    it('adds appRelease to data in the release environment', () => {
+      process.env.APP_VERSION = 'release';
+
+      expect(flagAppRelease({ id: 1 })).toEqual({ id: 1, appRelease: 'true' });
+    });
+
+    it('returns the original data outside the release environment', () => {
+      delete process.env.APP_VERSION;
+
+      expect(flagAppRelease({ id: 1 })).toEqual({ id: 1 });
+    });
+  });
+
   describe('success', () => {
     it('uses the default message, code, and status 200 when only data is given', () => {
       const { res, status, json } = makeRes();
