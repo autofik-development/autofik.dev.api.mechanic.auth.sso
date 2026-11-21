@@ -16,7 +16,7 @@ import { MechanicService } from './mechanicService';
 import { MechanicSessionServiceUtiles, formatLocalTimestamp } from './mechanicSessionService';
 import { MechanicAuthentikServiceUtiles } from './mechanicAuthentikService';
 import { MechanicProfileService } from './mechanicProfileService';
-import { AuthProvider, Channel, Language, LoginType, TokenStatus } from '../enum';
+import { AuthProvider, Channel, KycStatus, Language, LoginType, TokenStatus } from '../enum';
 import { getRedisClient } from '../config';
 
 const E164_PATTERN = /^\+[1-9]\d{6,14}$/;
@@ -334,6 +334,7 @@ export class MechanicAuthService {
     // ensure, not just check: a mechanic who completed onboarding while the
     // record write failed gets backfilled here instead of staying unverified.
     const profileVerified = await this.profileService.ensureVerificationRecord(mechanic.id);
+    const kycReviewState = await this.profileService.getKycReviewState(mechanic.id);
 
     // End the previous session at Authentik before issueTokens discards the
     // local row — revokes the RT so it stays valid at Authentik for months,
@@ -373,9 +374,11 @@ export class MechanicAuthService {
       ? 'register'
       : !profileCompleted
         ? 'register'
-        : !profileVerified
-          ? 'resume_onboarding'
-          : 'login';
+        : kycReviewState === KycStatus.PENDING
+          ? 'in_review'
+          : !profileVerified
+            ? 'resume_onboarding'
+            : 'login';
 
     return {
       state,

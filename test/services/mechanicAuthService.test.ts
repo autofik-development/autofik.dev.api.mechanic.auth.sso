@@ -25,6 +25,7 @@ const hoisted = vi.hoisted(() => ({
 
   // MechanicProfileService
   mockIsProfileCompleted: vi.fn(),
+  mockGetKycReviewState: vi.fn(),
 
   // MechanicAuthentikServiceUtiles
   mockProvisionMechanic: vi.fn(async () => ({ authentikUserId: 'ak-mechanic-id' })),
@@ -160,6 +161,7 @@ vi.mock('../../src/services/mechanicProfileService', () => ({
     return {
       ensureVerificationRecord: hoisted.mockEnsureVerificationRecord,
       isProfileCompleted: hoisted.mockIsProfileCompleted,
+      getKycReviewState: hoisted.mockGetKycReviewState,
     };
   }),
 }));
@@ -230,6 +232,7 @@ describe('MechanicAuthService', () => {
     hoisted.mockFindOrCreateDevice.mockResolvedValue({ id: 'device-id' });
     hoisted.mockEnsureVerificationRecord.mockResolvedValue(true);
     hoisted.mockIsProfileCompleted.mockResolvedValue(true);
+    hoisted.mockGetKycReviewState.mockResolvedValue(null);
     hoisted.mockIssueTokens.mockResolvedValue({
       accessToken: 'jwt-from-authentik',
       accessTokenExpiresAt: new Date(Date.now() + 15 * 60 * 1000)
@@ -647,6 +650,28 @@ describe('MechanicAuthService', () => {
       });
 
       expect(result.state).toBe('resume_onboarding');
+      expect(result.isNewUser).toBe(false);
+    });
+
+    it('returns state=in_review for an existing mechanic with uploaded pending documents', async () => {
+      hoisted.mockIsProfileCompleted.mockResolvedValue(true);
+      hoisted.mockEnsureVerificationRecord.mockResolvedValue(false);
+      hoisted.mockGetKycReviewState.mockResolvedValue('pending');
+      hoisted.mockFindByPhone.mockResolvedValue({
+        id: 'mechanic-existing',
+        phoneNumber: '+15551234567',
+        loginType: 'telegram',
+        authentikUserId: 'authentik-1',
+      });
+
+      const service = new MechanicAuthService();
+      const result = await service.verifyOtp({
+        phone: '+15551234567',
+        code: '123456',
+        requestId: 'req_1',
+      });
+
+      expect(result.state).toBe('in_review');
       expect(result.isNewUser).toBe(false);
     });
 

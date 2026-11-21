@@ -5,6 +5,7 @@ import {
   MechanicVerifyDocumentService,
   MechanicRateService,
 } from '../services';
+import { KycStatus } from '../enum';
 import { ErrorCodeUtiles, ApiResponse } from '../utils';
 
 export class MechanicInfoController {
@@ -48,6 +49,12 @@ export class MechanicInfoController {
       ...rest
     } = verifyDocument;
     return rest;
+  }
+
+  private getState(verifyDocument: Record<string, any> | null) {
+    if (verifyDocument?.status === KycStatus.PENDING) return 'in_review';
+    if (verifyDocument?.status === KycStatus.APPROVED) return 'login';
+    return null;
   }
 
   private handleError(res: Response, err: unknown, state: string) {
@@ -99,6 +106,7 @@ export class MechanicInfoController {
             mechanicType: mechanic.mechanicType,
             status: mechanic.status,
             referralCode: mechanic.referralCode,
+            state: this.getState(verifyDocument),
             profile: this.formatProfile(profile),
             skillService: this.formatSkillService(skillService),
             verifyDocument: this.formatVerifyDocument(verifyDocument),
