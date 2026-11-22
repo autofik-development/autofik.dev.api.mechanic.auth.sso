@@ -1,7 +1,13 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { MechanicAuthService, VerifyOtpParams, VerifyOtpResult } from '../services';
-import { AuthError, ErrorCodeUtiles, ApiResponse, verifyLogoutToken } from '../utils';
+import {
+  AuthError,
+  ErrorCodeUtiles,
+  ApiResponse,
+  verifyLogoutToken,
+  flagAppRelease,
+} from '../utils';
 
 export class MechanicLoginController {
   private authService: MechanicAuthService;
@@ -83,7 +89,8 @@ export class MechanicLoginController {
         userAgent,
         serviceCode,
       });
-      return ApiResponse.success(res, result, successMsg, successCode, 200, state);
+      const response = flagAppRelease(result);
+      return ApiResponse.success(res, response, successMsg, successCode, 200, state);
     } catch (err) {
       return this.handleError(res, err, state);
     }

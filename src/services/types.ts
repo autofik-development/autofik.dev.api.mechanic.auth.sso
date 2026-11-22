@@ -19,7 +19,7 @@ export interface VerifySmsOtpParams {
 }
 
 export interface VerifyOtpResult {
-  state: 'register' | 'resume_onboarding' | 'in_review' | 'login';
+  state: 'register' | 'resume_onboarding' | 'verify_doc' | 'in_review' | 'login';
   isNewUser: boolean;
   accessToken: string;
   accessTokenExpiresAt: string;

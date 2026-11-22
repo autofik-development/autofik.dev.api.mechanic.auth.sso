@@ -65,6 +65,9 @@ vi.mock('../../src/utils', () => ({
       res.status(status).json({ status: 'error', message, code }),
     ),
   },
+  flagAppRelease: vi.fn((data: Record<string, unknown>) =>
+    process.env.APP_VERSION === 'release' ? { ...data, appRelease: 'true' } : data,
+  ),
   verifyLogoutToken: hoisted.mockVerifyLogoutToken,
 }));
 

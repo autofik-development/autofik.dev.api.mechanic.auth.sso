@@ -163,6 +163,12 @@ export class MechanicProfileService {
     return this.meetsProfileBar(profile);
   }
 
+  async isSkillServiceCompleted(mechanicId: string): Promise<boolean> {
+    const profile = await this.profileRepository.findOne({ where: { mechanicId } });
+    const { hasSkillService } = await this.getVerificationRequirements(profile);
+    return hasSkillService;
+  }
+
   async isVerificationReady(mechanicId: string): Promise<boolean> {
     const profile = await this.profileRepository.findOne({ where: { mechanicId } });
     const { hasSkillService, hasKyc, kycStatus } = await this.getVerificationRequirements(profile);

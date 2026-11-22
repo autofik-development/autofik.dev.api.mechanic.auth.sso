@@ -40,7 +40,7 @@ router.post('/logout', requireAuth, controller.logout);
 router.post('/logout/all', requireAuth, controller.logoutAll);
 router.post('/auth/logout', controller.backchannelLogout);
 
-router.get('/verify-profile', requireAuthForSetup, profileController.getProfile);
+router.get('/profile', requireAuthForSetup, profileController.getProfile);
 router.get('/info', requireAuthForSetup, infoController.info);
 
 router.get('/all', requireMicroserviceAdminToken, profileController.listMechanics);
