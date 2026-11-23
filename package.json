@@ -42,7 +42,6 @@
   },
   "keywords": [],
   "author": "Autofik",
-  "license": "ISC",
   "description": "Autofik API for SSO",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1073.0",
