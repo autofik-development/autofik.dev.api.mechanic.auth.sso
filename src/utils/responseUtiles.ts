@@ -5,8 +5,16 @@ import { traceLogFields } from './telemetryUtiles';
 
 export type ApiStatus = 'success' | 'failure' | 'error';
 
-export function flagAppRelease<T extends object>(data: T): T | (T & { appRelease: 'true' }) {
-  return process.env.APP_VERSION === 'release' ? { ...data, appRelease: 'true' } : data;
+export function flagAppRelease<T extends object>(
+  data: T,
+  appVersion?: string,
+): T | (T & { service: { names: 'subscription'; appVersion: string; appRelease: 'true' } }) {
+  return appVersion && appVersion === process.env.APP_VERSION
+    ? {
+        ...data,
+        service: { names: 'subscription', appVersion, appRelease: 'true' },
+      }
+    : data;
 }
 
 export interface ApiError {

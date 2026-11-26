@@ -21,6 +21,14 @@ const hoisted = vi.hoisted(() => ({
   mockBuildOAuthUrl: vi.fn(async () => 'https://auth.example.com'),
   mockHandleOAuthCallback: vi.fn(async () => ({ accessToken: 'jwt', refreshToken: 'rt' })),
   mockVerifyLogoutToken: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
+  mockFlagAppRelease: vi.fn((data: Record<string, unknown>, appVersion?: string) =>
+    appVersion && appVersion === process.env.APP_VERSION
+      ? {
+          ...data,
+          service: { names: 'subscription', appVersion, appRelease: 'true' },
+        }
+      : data,
+  ),
 }));
 
 vi.mock('../../src/services/mechanicAuthService', () => ({
@@ -65,9 +73,7 @@ vi.mock('../../src/utils', () => ({
       res.status(status).json({ status: 'error', message, code }),
     ),
   },
-  flagAppRelease: vi.fn((data: Record<string, unknown>) =>
-    process.env.APP_VERSION === 'release' ? { ...data, appRelease: 'true' } : data,
-  ),
+  flagAppRelease: hoisted.mockFlagAppRelease,
   verifyLogoutToken: hoisted.mockVerifyLogoutToken,
 }));
 
@@ -296,10 +302,13 @@ describe('MechanicLoginController', () => {
       hoisted.mockVerifyOtp.mockResolvedValue({ status: 'success', state: 'verified' });
 
       const controller = new MechanicLoginController();
+      const get = vi.fn((header: string) =>
+        header.toLowerCase() === 'appversion' ? '2.4.0' : undefined,
+      );
       const req = {
         body: { phone: '+855123456789', code: '123456' },
         ip: '127.0.0.1',
-        get: vi.fn(() => undefined),
+        get,
         headers: { 'service-code': 'booking' },
       } as unknown as Request;
       const { res, status, json } = makeRes();
@@ -311,6 +320,11 @@ describe('MechanicLoginController', () => {
           phone: '+855123456789',
           code: '123456',
         }),
+      );
+      expect(get).toHaveBeenCalledWith('APPVERSION');
+      expect(hoisted.mockFlagAppRelease).toHaveBeenCalledWith(
+        { status: 'success', state: 'verified' },
+        '2.4.0',
       );
       expect(status).toHaveBeenCalledWith(200);
       expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'OTP_VERIFY_SUCCESS' }));

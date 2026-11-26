@@ -31,16 +31,20 @@ describe('ApiResponse', () => {
       }
     });
 
-    it('adds appRelease to data in the release environment', () => {
-      process.env.APP_VERSION = 'release';
+    it('adds subscription app release metadata when the header matches the configured version', () => {
+      process.env.APP_VERSION = '2.4.0';
 
-      expect(flagAppRelease({ id: 1 })).toEqual({ id: 1, appRelease: 'true' });
+      expect(flagAppRelease({ id: 1 }, '2.4.0')).toEqual({
+        id: 1,
+        service: { names: 'subscription', appVersion: '2.4.0', appRelease: 'true' },
+      });
     });
 
-    it('returns the original data outside the release environment', () => {
-      delete process.env.APP_VERSION;
+    it('returns the original data when the header is missing or does not match', () => {
+      process.env.APP_VERSION = '2.4.0';
 
       expect(flagAppRelease({ id: 1 })).toEqual({ id: 1 });
+      expect(flagAppRelease({ id: 1 }, '2.4.1')).toEqual({ id: 1 });
     });
   });
 
