@@ -25,7 +25,7 @@ const hoisted = vi.hoisted(() => ({
     appVersion && appVersion === process.env.APP_VERSION
       ? {
           ...data,
-          service: { names: 'subscription', appVersion, appRelease: 'true' },
+          service: { name: 'subscription', appVersion, appRelease: 'true' },
         }
       : data,
   ),

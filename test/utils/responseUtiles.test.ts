@@ -36,7 +36,7 @@ describe('ApiResponse', () => {
 
       expect(flagAppRelease({ id: 1 }, '2.4.0')).toEqual({
         id: 1,
-        service: { names: 'subscription', appVersion: '2.4.0', appRelease: 'true' },
+        service: { name: 'subscription', appVersion: '2.4.0', appRelease: 'true' },
       });
     });
 
@@ -98,6 +98,27 @@ describe('ApiResponse', () => {
         state: 'user_vehicle_create',
         data: { id: 2 },
       });
+    });
+
+    it('includes optional service release metadata at the response root', () => {
+      const { res, json } = makeRes();
+
+      ApiResponse.success(
+        res,
+        [{ id: 2 }],
+        'Retrieved',
+        'VERIFY_TOKEN_LIST_SUCCESS',
+        200,
+        'mechanic_verify_token_list',
+        { name: 'sos', appVersion: '2.4.0', appRelease: 'true' },
+      );
+
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [{ id: 2 }],
+          service: { name: 'sos', appVersion: '2.4.0', appRelease: 'true' },
+        }),
+      );
     });
   });
 
@@ -174,7 +195,14 @@ describe('ApiResponse', () => {
     it('includes the per-endpoint state slug when given, alongside details', () => {
       const { res, json } = makeRes();
 
-      ApiResponse.error(res, 'Downstream timeout', 'GATEWAY_TIMEOUT', 504, undefined, 'mechanic_otp_resend');
+      ApiResponse.error(
+        res,
+        'Downstream timeout',
+        'GATEWAY_TIMEOUT',
+        504,
+        undefined,
+        'mechanic_otp_resend',
+      );
 
       expect(json).toHaveBeenCalledWith({
         status: 'error',
@@ -190,7 +218,14 @@ describe('ApiResponse', () => {
       const failure = makeRes();
 
       ApiResponse.success(success.res, { ok: true }, 'ok', 'OK', 200, 'mechanic_otp_resend');
-      ApiResponse.error(failure.res, 'boom', 'INTERNAL_SERVER_ERROR', 500, undefined, 'mechanic_otp_resend');
+      ApiResponse.error(
+        failure.res,
+        'boom',
+        'INTERNAL_SERVER_ERROR',
+        500,
+        undefined,
+        'mechanic_otp_resend',
+      );
 
       const successPayload = success.json.mock.calls[0][0];
       const failurePayload = failure.json.mock.calls[0][0];
@@ -244,9 +279,15 @@ describe('ApiResponse', () => {
     it('never logs the message or details, which can carry upstream error text', () => {
       const { res, json } = makeRes();
 
-      ApiResponse.error(res, 'getTokensByPassword(85512345678): failed', 'INTERNAL_SERVER_ERROR', 500, {
-        phone: '+85512345678',
-      });
+      ApiResponse.error(
+        res,
+        'getTokensByPassword(85512345678): failed',
+        'INTERNAL_SERVER_ERROR',
+        500,
+        {
+          phone: '+85512345678',
+        },
+      );
 
       expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain('85512345678');
       // The response body itself is unchanged.

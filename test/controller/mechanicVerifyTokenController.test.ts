@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 
 const hoisted = vi.hoisted(() => ({
@@ -36,11 +36,14 @@ vi.mock('../../src/utils', () => ({
         code: string,
         status = 200,
         state?: string,
-      ) => res.status(status).json({ status: 'success', code, state, data }),
+        service?: { name: string; appVersion: string; appRelease: 'true' },
+      ) =>
+        res
+          .status(status)
+          .json({ status: 'success', code, state, data, ...(service ? { service } : {}) }),
     ),
-    failure: vi.fn(
-      (res: Response, message: string, code: string, status: number, state?: string) =>
-        res.status(status).json({ status: 'failure', message, code, state }),
+    failure: vi.fn((res: Response, message: string, code: string, status: number, state?: string) =>
+      res.status(status).json({ status: 'failure', message, code, state }),
     ),
     error: vi.fn(
       (
@@ -90,12 +93,21 @@ const verifiedToken = {
 
 describe('MechanicVerifyTokenController.list', () => {
   let controller: MechanicVerifyTokenController;
+  const originalAppVersion = process.env.APP_VERSION;
 
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.mockToResponseList.mockImplementation((tokens: unknown[]) => tokens);
     hoisted.mockFindById.mockResolvedValue(null);
     controller = new MechanicVerifyTokenController();
+  });
+
+  afterEach(() => {
+    if (originalAppVersion === undefined) {
+      delete process.env.APP_VERSION;
+    } else {
+      process.env.APP_VERSION = originalAppVersion;
+    }
   });
 
   it('returns 401 when req.auth is missing', async () => {
@@ -120,7 +132,10 @@ describe('MechanicVerifyTokenController.list', () => {
 
   it('looks up tokens using the authenticated mechanic id, stringified', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res } = makeRes();
 
     await controller.list(req, res);
@@ -131,7 +146,10 @@ describe('MechanicVerifyTokenController.list', () => {
   it('does not update the database with the header service code', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([]);
     hoisted.mockFindById.mockResolvedValue({ serviceCode: SERVICE_CODE });
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res } = makeRes();
 
     await controller.list(req, res);
@@ -141,7 +159,10 @@ describe('MechanicVerifyTokenController.list', () => {
 
   it('returns 400 INVALID_SERVICE_CODE when the header does not match the stored service code', async () => {
     hoisted.mockFindById.mockResolvedValue({ serviceCode: 'stored-service-code' });
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status, json } = makeRes();
 
     await controller.list(req, res);
@@ -157,7 +178,10 @@ describe('MechanicVerifyTokenController.list', () => {
     hoisted.mockFindById.mockResolvedValue({ serviceCode: null });
     hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
     hoisted.mockToResponseList.mockReturnValue([verifiedToken]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status } = makeRes();
 
     await controller.list(req, res);
@@ -168,7 +192,10 @@ describe('MechanicVerifyTokenController.list', () => {
   it('returns 404 when the mechanic has no verify tokens', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([]);
     hoisted.mockToResponseList.mockReturnValue([]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status } = makeRes();
 
     await controller.list(req, res);
@@ -179,7 +206,10 @@ describe('MechanicVerifyTokenController.list', () => {
   it('returns 401 "mechanic not complete profile" when any token has otpVerify false', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
     hoisted.mockToResponseList.mockReturnValue([{ ...verifiedToken, otpVerify: false }]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status, json } = makeRes();
 
     await controller.list(req, res);
@@ -193,7 +223,10 @@ describe('MechanicVerifyTokenController.list', () => {
   it('returns 401 when any token has profileVerify false', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
     hoisted.mockToResponseList.mockReturnValue([{ ...verifiedToken, profileVerify: false }]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status } = makeRes();
 
     await controller.list(req, res);
@@ -205,7 +238,10 @@ describe('MechanicVerifyTokenController.list', () => {
     hoisted.mockFindById.mockResolvedValue({ serviceCode: SERVICE_CODE, mechanicId: '87654321' });
     hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
     hoisted.mockToResponseList.mockReturnValue([verifiedToken]);
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status, json } = makeRes();
 
     await controller.list(req, res);
@@ -220,10 +256,48 @@ describe('MechanicVerifyTokenController.list', () => {
     );
   });
 
+  it('adds sos release metadata when APPVERSION matches APP_VERSION', async () => {
+    process.env.APP_VERSION = '2.4.0';
+    hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
+    hoisted.mockToResponseList.mockReturnValue([verifiedToken]);
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE, appversion: '2.4.0' },
+    } as unknown as Request;
+    const { res, json } = makeRes();
+
+    await controller.list(req, res);
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ uuid: MECHANIC_ID })],
+        service: { name: 'sos', appVersion: '2.4.0', appRelease: 'true' },
+      }),
+    );
+  });
+
+  it('omits sos release metadata when APPVERSION does not match APP_VERSION', async () => {
+    process.env.APP_VERSION = '2.4.0';
+    hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
+    hoisted.mockToResponseList.mockReturnValue([verifiedToken]);
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE, appversion: '2.4.1' },
+    } as unknown as Request;
+    const { res, json } = makeRes();
+
+    await controller.list(req, res);
+
+    expect(json).toHaveBeenCalledWith(expect.not.objectContaining({ service: expect.anything() }));
+  });
+
   it('tags the trace with the verified account id and the mechanic role only', async () => {
     hoisted.mockFindByMechanicId.mockResolvedValue([{}]);
     hoisted.mockToResponseList.mockReturnValue([verifiedToken]);
-    const req = { auth: { sub: MECHANIC_ID, deviceId: 'device-1' }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID, deviceId: 'device-1' },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res } = makeRes();
 
     await controller.list(req, res);
@@ -243,7 +317,10 @@ describe('MechanicVerifyTokenController.list', () => {
 
   it('returns 500 when the service throws an Error', async () => {
     hoisted.mockFindByMechanicId.mockRejectedValue(new Error('DB unavailable'));
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status, json } = makeRes();
 
     await controller.list(req, res);
@@ -260,13 +337,18 @@ describe('MechanicVerifyTokenController.list', () => {
 
   it('returns a generic 500 message when the service throws a non-Error', async () => {
     hoisted.mockFindByMechanicId.mockRejectedValue('boom');
-    const req = { auth: { sub: MECHANIC_ID }, headers: { 'service-code': SERVICE_CODE } } as unknown as Request;
+    const req = {
+      auth: { sub: MECHANIC_ID },
+      headers: { 'service-code': SERVICE_CODE },
+    } as unknown as Request;
     const { res, status, json } = makeRes();
 
     await controller.list(req, res);
 
     expect(status).toHaveBeenCalledWith(500);
-    expect(json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Internal server error' }));
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Internal server error' }),
+    );
   });
 });
 
