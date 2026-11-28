@@ -216,13 +216,7 @@ paths:
       tags: [Mechanic Auth]
       security: [{ bearerAuth: [] }]
       summary: Get the authenticated mechanic's verify tokens
-      parameters:
-        - name: APPVERSION
-          in: header
-          required: false
-          description: Adds sos release metadata when the value matches APP_VERSION.
-          schema: { type: string }
-      responses: { '200': { description: Verify tokens returned, including release metadata when matched } }
+      responses: { '200': { description: Verify tokens returned } }
   /api/mechanic/verify-billing/token:
     get:
       tags: [Mechanic Auth]

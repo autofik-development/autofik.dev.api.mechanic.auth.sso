@@ -9,7 +9,7 @@ vi.mock('../../src/utils/telemetryUtiles', () => ({
   traceLogFields: hoisted.mockTraceLogFields,
 }));
 
-import { ApiResponse, flagAppRelease } from '../../src/utils/responseUtiles';
+import { ApiResponse } from '../../src/utils/responseUtiles';
 import { Language } from '../../src/enum';
 
 function makeRes(lang?: Language) {
@@ -20,34 +20,6 @@ function makeRes(lang?: Language) {
 }
 
 describe('ApiResponse', () => {
-  describe('flagAppRelease', () => {
-    const originalAppVersion = process.env.APP_VERSION;
-
-    afterEach(() => {
-      if (originalAppVersion === undefined) {
-        delete process.env.APP_VERSION;
-      } else {
-        process.env.APP_VERSION = originalAppVersion;
-      }
-    });
-
-    it('adds subscription app release metadata when the header matches the configured version', () => {
-      process.env.APP_VERSION = '2.4.0';
-
-      expect(flagAppRelease({ id: 1 }, '2.4.0')).toEqual({
-        id: 1,
-        service: { name: 'subscription', appVersion: '2.4.0', appRelease: 'true' },
-      });
-    });
-
-    it('returns the original data when the header is missing or does not match', () => {
-      process.env.APP_VERSION = '2.4.0';
-
-      expect(flagAppRelease({ id: 1 })).toEqual({ id: 1 });
-      expect(flagAppRelease({ id: 1 }, '2.4.1')).toEqual({ id: 1 });
-    });
-  });
-
   describe('success', () => {
     it('uses the default message, code, and status 200 when only data is given', () => {
       const { res, status, json } = makeRes();
@@ -98,27 +70,6 @@ describe('ApiResponse', () => {
         state: 'user_vehicle_create',
         data: { id: 2 },
       });
-    });
-
-    it('includes optional service release metadata at the response root', () => {
-      const { res, json } = makeRes();
-
-      ApiResponse.success(
-        res,
-        [{ id: 2 }],
-        'Retrieved',
-        'VERIFY_TOKEN_LIST_SUCCESS',
-        200,
-        'mechanic_verify_token_list',
-        { name: 'sos', appVersion: '2.4.0', appRelease: 'true' },
-      );
-
-      expect(json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: [{ id: 2 }],
-          service: { name: 'sos', appVersion: '2.4.0', appRelease: 'true' },
-        }),
-      );
     });
   });
 
@@ -195,14 +146,7 @@ describe('ApiResponse', () => {
     it('includes the per-endpoint state slug when given, alongside details', () => {
       const { res, json } = makeRes();
 
-      ApiResponse.error(
-        res,
-        'Downstream timeout',
-        'GATEWAY_TIMEOUT',
-        504,
-        undefined,
-        'mechanic_otp_resend',
-      );
+      ApiResponse.error(res, 'Downstream timeout', 'GATEWAY_TIMEOUT', 504, undefined, 'mechanic_otp_resend');
 
       expect(json).toHaveBeenCalledWith({
         status: 'error',
@@ -218,14 +162,7 @@ describe('ApiResponse', () => {
       const failure = makeRes();
 
       ApiResponse.success(success.res, { ok: true }, 'ok', 'OK', 200, 'mechanic_otp_resend');
-      ApiResponse.error(
-        failure.res,
-        'boom',
-        'INTERNAL_SERVER_ERROR',
-        500,
-        undefined,
-        'mechanic_otp_resend',
-      );
+      ApiResponse.error(failure.res, 'boom', 'INTERNAL_SERVER_ERROR', 500, undefined, 'mechanic_otp_resend');
 
       const successPayload = success.json.mock.calls[0][0];
       const failurePayload = failure.json.mock.calls[0][0];
@@ -279,15 +216,9 @@ describe('ApiResponse', () => {
     it('never logs the message or details, which can carry upstream error text', () => {
       const { res, json } = makeRes();
 
-      ApiResponse.error(
-        res,
-        'getTokensByPassword(85512345678): failed',
-        'INTERNAL_SERVER_ERROR',
-        500,
-        {
-          phone: '+85512345678',
-        },
-      );
+      ApiResponse.error(res, 'getTokensByPassword(85512345678): failed', 'INTERNAL_SERVER_ERROR', 500, {
+        phone: '+85512345678',
+      });
 
       expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain('85512345678');
       // The response body itself is unchanged.

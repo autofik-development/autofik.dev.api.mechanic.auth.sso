@@ -48,13 +48,6 @@ export class MechanicVerifyTokenController {
           state,
         );
       }
-      const appVersion = req.headers['appversion'];
-      const service =
-        typeof appVersion === 'string' &&
-        appVersion === process.env.APP_VERSION &&
-        appVersion.length > 0
-          ? { name: 'sos', appVersion, appRelease: 'true' as const }
-          : undefined;
       return ApiResponse.success<MechanicVerifyTokenResponse[]>(
         res,
         data,
@@ -62,7 +55,6 @@ export class MechanicVerifyTokenController {
         'VERIFY_TOKEN_LIST_SUCCESS',
         200,
         state,
-        service,
       );
     } catch (err) {
       return ApiResponse.error(
