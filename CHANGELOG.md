@@ -6,7 +6,7 @@ Date: 2026-11-23
   - add `state` (`in_review` / `login`) to GET /api/mechanic/info based on KYC status
   - add `role` to verify billing verify token response
   - add release workflow to build and push the Docker image when a GitHub Release is published
-  - rename GET /api/mechanic/verify-profile to GET /api/mechanic/profile (clients calling /verify-profile must update)
+  - rename GET /api/mechanic/profile to GET /api/mechanic/verify-profile
   - remove GitHub Actions run link from Telegram test and load test report messages
   - remove load test workflow
   - bump dotenv 17.4.2 -> 18.0.9

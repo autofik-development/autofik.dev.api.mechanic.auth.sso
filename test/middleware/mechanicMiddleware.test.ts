@@ -57,6 +57,7 @@ import {
   requireAuthForSetup,
   requireAuthForVerifyToken,
   requireMicroserviceAdminToken,
+  requireServiceCode,
 } from '../../src/middleware/mechanicMiddleware';
 import { TokenStatus } from '../../src/enum';
 
@@ -80,6 +81,34 @@ const NO_CLAIM_JWT = jwt.sign(
   JWKS_TEST_SECRET,
   { algorithm: 'HS256', issuer: ISSUER, audience: AUDIENCE },
 );
+
+describe('requireServiceCode', () => {
+  it('rejects a service-code header that does not match the authenticated mechanic', () => {
+    const { res, json, status, next } = makeReqRes();
+    const req = {
+      headers: { 'service-code': 'other-service' },
+      authMechanic: { serviceCode: 'expected-service' },
+    } as unknown as Request;
+
+    requireServiceCode(req, res, next);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_SERVICE_CODE' }));
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('allows a matching service-code header after trimming whitespace', () => {
+    const { res, next } = makeReqRes();
+    const req = {
+      headers: { 'service-code': ' expected-service ' },
+      authMechanic: { serviceCode: 'expected-service' },
+    } as unknown as Request;
+
+    requireServiceCode(req, res, next);
+
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
 
 function makeReqRes(authHeader?: string) {
   const req = {

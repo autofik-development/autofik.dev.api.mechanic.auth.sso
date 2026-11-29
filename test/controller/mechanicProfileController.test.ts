@@ -65,6 +65,11 @@ vi.mock('../../src/utils', () => ({
   },
   ErrorCodeUtiles: {
     INVALID_TOKEN: { message: 'Invalid or expired token', code: 'INVALID_TOKEN' },
+    INVALID_SERVICE_CODE: {
+      message: 'Invalid service code',
+      code: 'INVALID_SERVICE_CODE',
+      statusCode: 400,
+    },
   },
   NAME_RE: /^[\p{L}\p{M}\s'.-]+$/u,
   EMAIL_RE: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
@@ -279,7 +284,7 @@ describe('MechanicProfileController', () => {
       );
     });
 
-    it('returns the stored serviceCode from the mechanic record, not from any request header', async () => {
+    it('rejects a mismatched service-code header', async () => {
       mockFindById.mockResolvedValueOnce({
         id: 'mechanic-123',
         phoneNumber: '+855123456789',
@@ -301,9 +306,8 @@ describe('MechanicProfileController', () => {
 
       expect(json).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({
-            mechanic: expect.objectContaining({ serviceCode: 'gggg' }),
-          }),
+          status: 'failure',
+          code: 'INVALID_SERVICE_CODE',
         }),
       );
     });

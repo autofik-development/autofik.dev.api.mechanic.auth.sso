@@ -11,6 +11,7 @@ import {
   requireAuth,
   requireAuthForSetup,
   requireMicroserviceAdminToken,
+  requireServiceCode,
 } from '../middleware/mechanicMiddleware';
 import {
   profileImageUpload,
@@ -40,7 +41,12 @@ router.post('/logout', requireAuth, controller.logout);
 router.post('/logout/all', requireAuth, controller.logoutAll);
 router.post('/auth/logout', controller.backchannelLogout);
 
-router.get('/profile', requireAuthForSetup, profileController.getProfile);
+router.get(
+  '/verify-profile',
+  requireAuthForSetup,
+  requireServiceCode,
+  profileController.getProfile,
+);
 router.get('/info', requireAuthForSetup, infoController.info);
 
 router.get('/all', requireMicroserviceAdminToken, profileController.listMechanics);
