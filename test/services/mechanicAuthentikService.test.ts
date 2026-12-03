@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   mockMechanicRepo: { update: vi.fn(async () => undefined) },
@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => ({
   mockBuildAuthUrl: vi.fn((state: string) => `https://authentik.example.com/authorize?state=${state}`),
   mockGetLatestAccessTokenPk: vi.fn(async () => ({ success: true, pk: null as number | null })),
   mockDeleteAccessTokenByPk: vi.fn(async () => ({ success: true })),
+  mockDeleteUserAppTokens: vi.fn(),
 
   // Redis mock — configurable per test to exercise lock acquire/release branches
   redisStore: new Map<string, string>(),
@@ -52,6 +53,7 @@ vi.mock('../../src/config/authentikConfigs', () => ({
       buildAuthUrl: hoisted.mockBuildAuthUrl,
       getLatestAccessTokenPk: hoisted.mockGetLatestAccessTokenPk,
       deleteAccessTokenByPk: hoisted.mockDeleteAccessTokenByPk,
+      deleteUserAppTokens: hoisted.mockDeleteUserAppTokens,
     };
   }),
 }));
@@ -663,5 +665,45 @@ describe('MechanicAuthentikServiceUtiles', () => {
       service.buildAuthUrl('d2', 'n2');
       expect(AuthentikClient).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('MechanicAuthentikServiceUtiles.purgeMechanicAppTokens', () => {
+  beforeEach(() => {
+    hoisted.mockDeleteUserAppTokens.mockReset();
+    for (const name of [
+      'AUTHENTIK_URL',
+      'AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID',
+      'AUTHENTIK_MECHANIC_FREELAND_CLIENT_SECRET',
+      'AUTHENTIK_MECHANIC_FREELAND_REDIRECT_URI',
+      'AUTHENTIK_API_TOKEN',
+    ]) {
+      vi.stubEnv(name, 'test');
+    }
+    vi.stubEnv('AUTHENTIK_MECHANIC_FREELAND_APP_SLUG', 'mechanic-app');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('deletes the tokens of the mechanic application only', async () => {
+    hoisted.mockDeleteUserAppTokens.mockResolvedValue({ success: true });
+
+    await new MechanicAuthentikServiceUtiles().purgeMechanicAppTokens('42');
+
+    expect(hoisted.mockDeleteUserAppTokens).toHaveBeenCalledWith('42', 'mechanic-app');
+  });
+
+  it('logs a failure instead of throwing', async () => {
+    vi.stubEnv('AUTHENTIK_MECHANIC_FREELAND_APP_SLUG', '');
+    hoisted.mockDeleteUserAppTokens.mockResolvedValue({ success: false, error: 'no slug' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await new MechanicAuthentikServiceUtiles().purgeMechanicAppTokens('42');
+
+    expect(hoisted.mockDeleteUserAppTokens).toHaveBeenCalledWith('42', '');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('purgeMechanicAppTokens'), 'no slug');
   });
 });

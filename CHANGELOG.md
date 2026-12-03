@@ -1,5 +1,10 @@
 Version: 1.0.0-rc
 Date: 2026-11-23
+  - add POST /api/mechanic/account/delete: accounts at least 30 days old can be permanently deleted
+    - records the deletion in the new `deleted_mechanic` table (create it manually in production)
+    - removes the mechanic from the database, then their images and KYC files from MinIO
+    - deletes only the mechanic app's tokens and sessions in Authentik; the Authentik user is kept
+    - add optional ACCOUNT_DELETE_MIN_AGE_MINUTES to shorten the 30 days for testing
   - add mechanic state `in_review` on verify otp when KYC documents are uploaded and pending review
   - add mechanic state `verify_doc` on verify otp when skill service is complete but documents are not yet verified
     - `resume_onboarding` is now returned only when skill service is not complete

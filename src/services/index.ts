@@ -11,4 +11,5 @@ export * from './mechanicSessionService';
 export * from './mechanicAuthentikService';
 export * from './mechanicNotificationService';
 export * from './mechanicKycTelegramBotService';
+export * from './mechanicAccountService';
 export * from './types';

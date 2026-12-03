@@ -77,6 +77,11 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'SMS gateway credentials not configured': 'ព័ត៌មានសម្គាល់ SMS gateway មិនទាន់បានកំណត់រចនាសម្ព័ន្ធ',
   'SMS send failed': 'ការផ្ញើ SMS បរាជ័យ',
 
+  // Account deletion
+  'reason is required': 'តម្រូវឱ្យមានមូលហេតុ (reason)',
+  'reason must be at most 500 characters': 'មូលហេតុ (reason) មិនត្រូវលើសពី 500 តួអក្សរទេ',
+  'Account deleted successfully': 'គណនីត្រូវបានលុបដោយជោគជ័យ',
+
   // Success - user
   'OTP request sent successfully': 'ការស្នើសុំកូដ OTP ត្រូវបានផ្ញើដោយជោគជ័យ',
   'SMS OTP request sent successfully': 'ការស្នើសុំកូដ OTP តាម SMS ត្រូវបានផ្ញើដោយជោគជ័យ',
@@ -140,6 +145,11 @@ const KM_TEMPLATE_TRANSLATIONS: Array<{
   {
     pattern: /^Too many OTP requests\. Please wait (\d+) seconds before trying again\.$/,
     build: (m) => `សំណើ OTP ច្រើនពេក។ សូមរង់ចាំ ${m[1]} វិនាទី មុននឹងព្យាយាមម្តងទៀត។`,
+  },
+  {
+    pattern:
+      /^Account must be at least 30 days old to be deleted\. You can delete it on or after (.+)$/,
+    build: (m) => `គណនីត្រូវមានអាយុយ៉ាងតិច 30 ថ្ងៃ ទើបអាចលុបបាន។ អ្នកអាចលុបវាបានចាប់ពី ${m[1]} តទៅ`,
   },
   {
     pattern: /^Cannot resolve phone from Authentik username: (.+)$/,

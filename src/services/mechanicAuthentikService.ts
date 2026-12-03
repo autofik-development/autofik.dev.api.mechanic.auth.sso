@@ -223,6 +223,18 @@ export class MechanicAuthentikServiceUtiles {
     }
   }
 
+  // Deletes this application's tokens only. The Authentik user and any other
+  // application's tokens stay.
+  async purgeMechanicAppTokens(authentikPk: string): Promise<void> {
+    const result = await this.getClient().deleteUserAppTokens(
+      authentikPk,
+      process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG || '',
+    );
+    if (!result.success) {
+      console.warn('[MechanicAuthentikService] purgeMechanicAppTokens failed:', result.error);
+    }
+  }
+
   async endSession(params: {
     accessTokens?: string[];
     refreshToken?: string;

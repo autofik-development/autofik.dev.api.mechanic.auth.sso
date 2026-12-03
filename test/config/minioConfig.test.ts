@@ -14,12 +14,16 @@ const hoisted = vi.hoisted(() => {
   const mockHeadObjectCommand = vi.fn(function HeadObjectCommand(this: any, input: any) {
     this.input = input;
   });
+  const mockListObjectsV2Command = vi.fn(function ListObjectsV2Command(this: any, input: any) {
+    this.input = input;
+  });
   return {
     mockSend,
     mockS3ClientCtor,
     mockPutObjectCommand,
     mockDeleteObjectCommand,
     mockHeadObjectCommand,
+    mockListObjectsV2Command,
   };
 });
 
@@ -28,6 +32,7 @@ vi.mock('@aws-sdk/client-s3', () => ({
   PutObjectCommand: hoisted.mockPutObjectCommand,
   DeleteObjectCommand: hoisted.mockDeleteObjectCommand,
   HeadObjectCommand: hoisted.mockHeadObjectCommand,
+  ListObjectsV2Command: hoisted.mockListObjectsV2Command,
 }));
 
 import { MinioClient, getMinioClient } from '../../src/config/minioConfig';
@@ -319,5 +324,97 @@ describe('getMinioClient', () => {
 
     expect(first).toBe(second);
     expect(hoisted.mockS3ClientCtor).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MinioClient.deleteMechanicFiles', () => {
+  const url = (key: string) => `https://minio.example.com/my-bucket/${key}`;
+  let deleted: string[];
+  let listed: Array<{ Prefix: string; ContinuationToken?: string }>;
+
+  // List requests answer from `pages`; deletes are recorded.
+  function fakeStorage(
+    pages: (input: { Prefix: string; ContinuationToken?: string }) => unknown,
+    failingKey?: string,
+  ) {
+    hoisted.mockSend.mockImplementation(async (command: { input: any }) => {
+      if (command.input.Key) {
+        if (command.input.Key === failingKey) throw new Error('denied');
+        deleted.push(command.input.Key);
+        return {};
+      }
+      listed.push(command.input);
+      return pages(command.input);
+    });
+  }
+
+  beforeEach(() => {
+    hoisted.mockSend.mockReset();
+    deleted = [];
+    listed = [];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('lists only this mechanic folders, follows pagination and deletes each object once', async () => {
+    fakeStorage(({ Prefix, ContinuationToken }) => {
+      if (Prefix !== 'profiles/m-1/') return {};
+      return ContinuationToken
+        ? { Contents: [{ Key: 'profiles/m-1/2.jpg' }], IsTruncated: false }
+        : {
+            Contents: [{ Key: 'profiles/m-1/1.jpg' }, {}],
+            IsTruncated: true,
+            NextContinuationToken: 'next',
+          };
+    });
+
+    const failed = await new MinioClient(baseConfig).deleteMechanicFiles('m-1', [
+      url('profiles/m-1/1.jpg'),
+      'not-a-bucket-url',
+    ]);
+
+    expect(failed).toEqual([]);
+    expect([...new Set(listed.map((l) => l.Prefix))]).toEqual([
+      'profiles/m-1/',
+      'kyc/selfie/m-1/',
+      'kyc/work-video/m-1/',
+      'kyc/national-id/m-1/',
+    ]);
+    expect(deleted).toEqual(['profiles/m-1/1.jpg', 'profiles/m-1/2.jpg']);
+  });
+
+  it('still deletes the stored files when listing is denied, and reports the folders', async () => {
+    fakeStorage(() => {
+      throw new Error('AccessDenied');
+    });
+
+    const failed = await new MinioClient(baseConfig).deleteMechanicFiles('m-1', [
+      url('kyc/selfie/m-1/1.jpg'),
+    ]);
+
+    expect(deleted).toEqual(['kyc/selfie/m-1/1.jpg']);
+    expect(failed).toHaveLength(4);
+  });
+
+  it('carries on after a failed delete and reports that key', async () => {
+    fakeStorage(() => ({}), 'kyc/selfie/m-1/1.jpg');
+
+    const failed = await new MinioClient(baseConfig).deleteMechanicFiles('m-1', [
+      url('kyc/selfie/m-1/1.jpg'),
+      url('kyc/national-id/m-1/2.jpg'),
+    ]);
+
+    expect(failed).toEqual(['kyc/selfie/m-1/1.jpg']);
+    expect(deleted).toEqual(['kyc/national-id/m-1/2.jpg']);
+  });
+
+  it('refuses an empty mechanic id', async () => {
+    await expect(new MinioClient(baseConfig).deleteMechanicFiles('', [])).rejects.toThrow(
+      'mechanicId is required',
+    );
+    expect(hoisted.mockSend).not.toHaveBeenCalled();
   });
 });

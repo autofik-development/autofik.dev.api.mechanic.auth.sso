@@ -10,3 +10,4 @@ export * from './mechanicDevice';
 export * from './mechanicVerifyOtp';
 export * from './mechanicVerifyProfile';
 export * from './mechanicVerifyToken';
+export * from './mechanicDeleteAccount';

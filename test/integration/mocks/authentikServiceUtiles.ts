@@ -28,6 +28,7 @@ export const authentikMocks = {
   deleteAccessTokenByPk: vi.fn(async () => undefined),
   purgeUserOauthTokens: vi.fn(async () => undefined),
   endSession: vi.fn(async () => undefined),
+  purgeMechanicAppTokens: vi.fn(async (_authentikPk: string) => undefined),
   setProfileVerified: vi.fn(async () => undefined),
   assignRoleGroup: vi.fn(async () => undefined),
   buildAuthUrl: vi.fn(
