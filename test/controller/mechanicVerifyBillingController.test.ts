@@ -21,6 +21,13 @@ vi.mock('../../src/services/mechanicVerifyTokenService', () => ({
 
 vi.mock('../../src/utils', () => ({
   setEndUserAttributes: hoisted.setEndUserAttributes,
+  ErrorCodeUtiles: {
+    INVALID_SERVICE_CODE: {
+      message: 'Invalid service code',
+      code: 'INVALID_SERVICE_CODE',
+      statusCode: 400,
+    },
+  },
   ApiResponse: {
     success: vi.fn(
       (
@@ -83,6 +90,21 @@ describe('MechanicVerifyBillingController', () => {
   });
 
   describe('verifyToken', () => {
+    it('rejects a mismatched service-code header before token lookup', async () => {
+      const { res, status } = makeRes();
+      await new MechanicVerifyBillingController().verifyToken(
+        {
+          auth: { sub: 'mechanic-1', sessionId: 'session-1' },
+          authMechanic: mechanic,
+          headers: { 'service-code': 'other-service' },
+        } as unknown as Request,
+        res,
+      );
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(hoisted.findToken).not.toHaveBeenCalled();
+    });
+
     it('rejects requests without an authenticated mechanic', async () => {
       const { res, status } = makeRes();
       await new MechanicVerifyBillingController().verifyToken({} as Request, res);
@@ -147,6 +169,21 @@ describe('MechanicVerifyBillingController', () => {
   });
 
   describe('profile', () => {
+    it('rejects a mismatched service-code header before token lookup', async () => {
+      const { res, status } = makeRes();
+      await new MechanicVerifyBillingController().profile(
+        {
+          auth: { sub: 'mechanic-1', sessionId: 'session-1' },
+          authMechanic: mechanic,
+          headers: { 'service-code': 'other-service' },
+        } as unknown as Request,
+        res,
+      );
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(hoisted.findToken).not.toHaveBeenCalled();
+    });
+
     it('rejects requests without a mechanic or session id', async () => {
       const { res, status } = makeRes();
       await new MechanicVerifyBillingController().profile({ auth: { sub: 'mechanic-1' } } as Request, res);

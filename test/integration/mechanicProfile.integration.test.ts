@@ -63,7 +63,7 @@ describe('mechanic profile/info/skill-service routes (integration)', () => {
     const { mechanic, session } = await createAuthenticatedMechanicSession();
 
     const before = await request(app)
-      .get('/api/mechanic/profile')
+      .get('/api/mechanic/verify-profile')
       .set('Authorization', `Bearer ${session.id}`);
     expect(before.status).toBe(401);
     expect(before.body).toMatchObject({
@@ -100,7 +100,7 @@ describe('mechanic profile/info/skill-service routes (integration)', () => {
     );
 
     const after = await request(app)
-      .get('/api/mechanic/profile')
+      .get('/api/mechanic/verify-profile')
       .set('Authorization', `Bearer ${session.id}`);
     expect(after.status).toBe(200);
     expect(after.body.data.mechanic).toMatchObject({
@@ -139,7 +139,7 @@ describe('mechanic profile/info/skill-service routes (integration)', () => {
   });
 
   it('rejects mechanic routes with no session', async () => {
-    const res = await request(app).get('/api/mechanic/profile');
+    const res = await request(app).get('/api/mechanic/verify-profile');
     expect(res.status).toBe(401);
   });
 });

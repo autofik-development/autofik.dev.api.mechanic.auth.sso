@@ -44,6 +44,16 @@ function tokensMatch(provided: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+export function requireServiceCode(req: Request, res: Response, next: NextFunction): void {
+  const serviceCode = (req.headers['service-code'] as string | undefined)?.trim();
+  if (req.authMechanic?.serviceCode && req.authMechanic.serviceCode !== serviceCode) {
+    const { message, code, statusCode } = ErrorCodeUtiles.INVALID_SERVICE_CODE;
+    ApiResponse.failure(res, message, code, statusCode);
+    return;
+  }
+  next();
+}
+
 // Gatekeeper for the mechanic-KYC routes that have no bearer-token auth
 // (list mechanics, get a mechanic's verify documents, set verify-document
 // status) — they're called only by a trusted upstream admin/gateway service,

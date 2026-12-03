@@ -47,10 +47,10 @@ logout and token rotation take effect immediately.
 - `POST /api/mechanic/otp/sms/request` and `/otp/sms/verify`
 - `GET /api/mechanic/auth/start` and `/auth/callback`
 - `POST /api/mechanic/token/refresh`, `/logout`, and `/logout/all`
-- `GET/PUT /api/mechanic/profile` and `/verify-profile`
+- `GET /api/mechanic/verify-profile`
+- `PUT /api/mechanic/profile`
 - `GET /api/mechanic/info`
 - `PUT /api/mechanic/skill-service`, `/location`, and `/verify-document`
-- `GET /api/mechanic/verify-token`
 - `GET /health`
 
 Interactive API documentation is served at `/api-docs` in development.

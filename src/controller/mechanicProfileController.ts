@@ -89,6 +89,12 @@ export class MechanicProfileController {
         return ApiResponse.failure(res, 'Mechanic not found', 'MECHANIC_NOT_FOUND', 404, state);
       }
 
+      const serviceCode = (req.headers?.['service-code'] as string | undefined)?.trim();
+      if (serviceCode && mechanic.serviceCode && mechanic.serviceCode !== serviceCode) {
+        const { message, code, statusCode } = ErrorCodeUtiles.INVALID_SERVICE_CODE;
+        return ApiResponse.failure(res, message, code, statusCode, state);
+      }
+
       if (!verificationReady) {
         return ApiResponse.failure(res, 'profile not complete', 'unauthorized', 401, state);
       }
