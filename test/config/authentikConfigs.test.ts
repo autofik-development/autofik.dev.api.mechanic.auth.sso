@@ -591,6 +591,84 @@ describe('AuthentikClient', () => {
     });
   });
 
+  describe('deleteUserAppTokens', () => {
+    const token = (pk: number, slug: string, userPk: number | string = 42) => ({
+      pk,
+      user: { pk: userPk },
+      provider: { assigned_application_slug: slug },
+    });
+    const page = (results: unknown[], next = 0) => ({ data: { results, pagination: { next } } });
+    const deletedUrls = () => hoisted.mockDelete.mock.calls.map(([url]) => url);
+
+    it('deletes only this application and this user, across all pages', async () => {
+      hoisted.mockGet
+        // refresh tokens, two pages
+        .mockResolvedValueOnce(page([token(1, 'mechanic'), token(2, 'customer')], 2))
+        .mockResolvedValueOnce(page([token(3, 'mechanic'), token(4, 'mechanic', 99)]))
+        // access tokens
+        .mockResolvedValueOnce(page([token(5, 'customer'), token(6, 'mechanic'), { pk: 7 }]));
+      hoisted.mockDelete.mockResolvedValue({});
+
+      const result = await new AuthentikClient(baseConfig).deleteUserAppTokens('42', 'mechanic');
+
+      expect(result).toEqual({ success: true, deleted: 3, total: 3 });
+      expect(hoisted.mockGet.mock.calls.map(([url]) => url)).toEqual([
+        '/api/v3/oauth2/refresh_tokens/?user=42&page=1&page_size=100',
+        '/api/v3/oauth2/refresh_tokens/?user=42&page=2&page_size=100',
+        '/api/v3/oauth2/access_tokens/?user=42&page=1&page_size=100',
+      ]);
+      expect(deletedUrls()).toEqual([
+        '/api/v3/oauth2/refresh_tokens/1/',
+        '/api/v3/oauth2/refresh_tokens/3/',
+        '/api/v3/oauth2/access_tokens/6/',
+      ]);
+    });
+
+    it('counts an already deleted token as done', async () => {
+      hoisted.mockGet
+        .mockResolvedValueOnce(page([token(1, 'mechanic')]))
+        .mockResolvedValueOnce({ data: {} });
+      hoisted.mockDelete.mockRejectedValueOnce({ response: { status: 404 } });
+
+      const result = await new AuthentikClient(baseConfig).deleteUserAppTokens('42', 'mechanic');
+
+      expect(result).toEqual({ success: true, deleted: 1, total: 1 });
+    });
+
+    it('reports tokens it could not delete and carries on', async () => {
+      hoisted.mockGet
+        .mockResolvedValueOnce(page([token(1, 'mechanic'), token(2, 'mechanic')]))
+        .mockResolvedValueOnce(page([]));
+      hoisted.mockDelete
+        .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'no' } } })
+        .mockResolvedValueOnce({});
+
+      const result = await new AuthentikClient(baseConfig).deleteUserAppTokens('42', 'mechanic');
+
+      expect(result).toEqual({ success: false, error: 'deleted only 1 of 2 tokens' });
+      expect(hoisted.mockDelete).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns a failure when listing fails', async () => {
+      hoisted.mockGet.mockRejectedValueOnce({ response: { status: 500, data: { error: 'x' } } });
+
+      const result = await new AuthentikClient(baseConfig).deleteUserAppTokens('42', 'mechanic');
+
+      expect(result).toEqual({ success: false, error: 'x' });
+    });
+
+    it.each([
+      ['', 'mechanic'],
+      ['42', ''],
+    ])('refuses user "%s" with app "%s" without calling Authentik', async (userPk, slug) => {
+      const result = await new AuthentikClient(baseConfig).deleteUserAppTokens(userPk, slug);
+
+      expect(result.success).toBe(false);
+      expect(hoisted.mockGet).not.toHaveBeenCalled();
+      expect(hoisted.mockDelete).not.toHaveBeenCalled();
+    });
+  });
+
   describe('deleteUserOauthTokens', () => {
     it('deletes tokens across both endpoints', async () => {
       hoisted.mockGet

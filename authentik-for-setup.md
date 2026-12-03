@@ -41,6 +41,11 @@ Create a non-expiring Authentik API token with permission to provision
 mechanic identities, create recovery links, inspect/delete sessions, and manage
 OAuth token rows. Set it as `AUTHENTIK_API_TOKEN`.
 
+Authentik lists another user's OAuth tokens only to a superuser. With any other
+account, account deletion and `/logout/all` find no tokens and report success.
+Account deletion never deletes the Authentik user: the same phone number may
+belong to another application.
+
 ## SMS webhook
 
 Configure Authentik's generic SMS stage to call:

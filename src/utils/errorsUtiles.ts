@@ -10,6 +10,7 @@ export class AuthError extends Error {
     public code: string,
     public statusCode: number,
     message: string,
+    public data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'AuthError';
@@ -56,6 +57,11 @@ export const ErrorCodeUtiles = {
     code: 'MECHANIC_NOT_FOUND',
     statusCode: 404,
     message: 'Mechanic not found',
+  },
+  ACCOUNT_TOO_NEW: {
+    code: 'ACCOUNT_TOO_NEW',
+    statusCode: 403,
+    message: 'Account must be at least 30 days old to be deleted',
   },
   ALREADY_RATED: {
     code: 'ALREADY_RATED',

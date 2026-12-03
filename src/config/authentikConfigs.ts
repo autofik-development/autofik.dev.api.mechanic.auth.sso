@@ -1144,6 +1144,74 @@ export class AuthentikClient {
     }
   }
 
+  // Like deleteUserOauthTokens, but for one application only: the same user may
+  // hold tokens from other apps, which must survive. Owner and application are
+  // checked on every token, so an ignored query filter cannot widen the delete.
+  // Authentik only lists another user's tokens to a superuser API token.
+  async deleteUserAppTokens(userPk: string, appSlug: string) {
+    const logTag = `[AuthentikClient.deleteUserAppTokens userPk=${userPk} appSlug=${appSlug}]`;
+    console.log(`${logTag} start`);
+    if (!userPk || !appSlug) {
+      console.error(`${logTag} rejected: user pk and app slug are required`);
+      return { success: false as const, error: 'user pk and app slug are required' };
+    }
+    const endpoints = ['/api/v3/oauth2/refresh_tokens/', '/api/v3/oauth2/access_tokens/'];
+    try {
+      let deleted = 0;
+      let total = 0;
+
+      for (const base of endpoints) {
+        // Collect every page before deleting: deleting would shift the pages.
+        const pks: number[] = [];
+        let page = 1;
+        while (page) {
+          const res = await this.client.get(
+            `${base}?user=${encodeURIComponent(userPk)}&page=${page}&page_size=100`,
+            { headers: this.getAuthHeader() },
+          );
+          const tokens: Array<{
+            pk: number;
+            user?: { pk: number | string };
+            provider?: { assigned_application_slug?: string };
+          }> = res.data?.results ?? [];
+          for (const t of tokens) {
+            const ownedByUser = String(t.user?.pk) === String(userPk);
+            if (ownedByUser && t.provider?.assigned_application_slug === appSlug) pks.push(t.pk);
+          }
+          // Authentik reports next=0 on the last page.
+          const next = Number(res.data?.pagination?.next ?? 0);
+          page = next > page ? next : 0;
+        }
+
+        total += pks.length;
+        for (const pk of pks) {
+          try {
+            await this.client.delete(`${base}${pk}/`, { headers: this.getAuthHeader() });
+            deleted += 1;
+          } catch (error: any) {
+            if (error?.response?.status === 404) {
+              deleted += 1;
+              continue;
+            }
+            console.warn(
+              `[AuthentikClient] failed to delete oauth token ${pk}:`,
+              parseAuthentikError(error),
+            );
+          }
+        }
+      }
+
+      console.log(`${logTag} done deleted=${deleted}/${total}`);
+      if (deleted < total) {
+        return { success: false as const, error: `deleted only ${deleted} of ${total} tokens` };
+      }
+      return { success: true as const, deleted, total };
+    } catch (error: any) {
+      console.error(`${logTag} failed:`, parseAuthentikError(error));
+      return { success: false as const, error: parseAuthentikError(error) };
+    }
+  }
+
   // --- App Password Management ---
 
   /**

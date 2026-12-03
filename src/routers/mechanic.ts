@@ -6,6 +6,7 @@ import {
   MechanicSkillServiceController,
   MechanicVerifyDocumentController,
   MechanicLocationController,
+  MechanicAccountController,
 } from '../controller';
 import {
   requireAuth,
@@ -28,6 +29,7 @@ const infoController = new MechanicInfoController();
 const skillServiceController = new MechanicSkillServiceController();
 const verifyDocumentController = new MechanicVerifyDocumentController();
 const locationController = new MechanicLocationController();
+const accountController = new MechanicAccountController();
 
 router.get('/auth/start', controller.authStart);
 router.get('/auth/callback', controller.authCallback);
@@ -40,6 +42,7 @@ router.post('/token/refresh', requireAuth, controller.refreshSession);
 router.post('/logout', requireAuth, controller.logout);
 router.post('/logout/all', requireAuth, controller.logoutAll);
 router.post('/auth/logout', controller.backchannelLogout);
+router.post('/account/delete', requireAuth, accountController.deleteAccount);
 
 router.get(
   '/verify-profile',

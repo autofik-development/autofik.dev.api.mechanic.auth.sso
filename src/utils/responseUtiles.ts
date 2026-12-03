@@ -28,6 +28,7 @@ export interface ApiFailureResponse {
   message: string;
   code: string;
   state?: string;
+  data?: Record<string, unknown>;
 }
 
 export interface ApiErrorResponse {
@@ -68,12 +69,14 @@ export class ApiResponse {
     code: string,
     statusCode = 400,
     state?: string,
+    data?: Record<string, unknown>,
   ): void {
     res.status(statusCode).json({
       status: 'failure',
       message: translateMessage(message, resolveLang(res)),
       code,
       ...(state ? { state } : {}),
+      ...(data ? { data } : {}),
     });
   }
 

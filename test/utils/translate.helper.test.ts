@@ -61,3 +61,23 @@ describe('translateMessage', () => {
     ).toBe('សំណើ OTP ច្រើនពេក។ សូមរង់ចាំ 45 វិនាទី មុននឹងព្យាយាមម្តងទៀត។');
   });
 });
+
+describe('translateMessage: account deletion', () => {
+  it('translates the too-new message and keeps the date', () => {
+    const message =
+      'Account must be at least 30 days old to be deleted. You can delete it on or after 2026-12-25 10:00:00';
+
+    const translated = translateMessage(message, Language.KM);
+
+    expect(translated).not.toBe(message);
+    expect(translated).toContain('2026-12-25 10:00:00');
+  });
+
+  it.each([
+    'reason is required',
+    'reason must be at most 500 characters',
+    'Account deleted successfully',
+  ])('has a Khmer translation for "%s"', (message) => {
+    expect(translateMessage(message, Language.KM)).not.toBe(message);
+  });
+});

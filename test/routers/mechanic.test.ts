@@ -37,6 +37,7 @@ vi.mock('../../src/controller', () => ({
     'getVerifyDocument',
   ]),
   MechanicLocationController: makeController(['updateLocation']),
+  MechanicAccountController: makeController(['deleteAccount']),
 }));
 
 vi.mock('../../src/middleware/mechanicMiddleware', () => ({
@@ -47,7 +48,10 @@ vi.mock('../../src/middleware/mechanicMiddleware', () => ({
 }));
 
 import router from '../../src/routers/mechanic';
-import { requireMicroserviceAdminToken } from '../../src/middleware/mechanicMiddleware';
+import {
+  requireAuth,
+  requireMicroserviceAdminToken,
+} from '../../src/middleware/mechanicMiddleware';
 
 type RouteLayer = {
   route?: {
@@ -81,6 +85,7 @@ describe('mechanic router', () => {
       { path: '/logout', methods: ['post'] },
       { path: '/logout/all', methods: ['post'] },
       { path: '/auth/logout', methods: ['post'] },
+      { path: '/account/delete', methods: ['post'] },
       { path: '/verify-profile', methods: ['get'] },
       { path: '/info', methods: ['get'] },
       { path: '/all', methods: ['get'] },
@@ -107,6 +112,15 @@ describe('mechanic router', () => {
     for (const path of setupPaths) {
       expect(registered.some((r) => r.path === path)).toBe(true);
     }
+  });
+
+  it('protects /account/delete behind requireAuth', () => {
+    const layer = (router.stack as RouteLayer[]).find(
+      (l) => l.route?.path === '/account/delete',
+    ) as unknown as { route: { stack: { handle: unknown }[] } };
+
+    expect(layer.route.stack).toHaveLength(2);
+    expect(layer.route.stack[0].handle).toBe(requireAuth);
   });
 
   it('protects the location route behind requireAuth', () => {

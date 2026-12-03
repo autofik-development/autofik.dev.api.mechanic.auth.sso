@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 
 export interface MinioConfig {
@@ -117,6 +118,68 @@ export class MinioClient {
         Key: key,
       }),
     );
+  }
+
+  // Removes everything uploaded for one mechanic and returns what could not be
+  // removed. Listing by folder also catches files the database no longer points
+  // to; `storedUrls` are still deleted if listing is not permitted.
+  async deleteMechanicFiles(mechanicId: string, storedUrls: string[]): Promise<string[]> {
+    // An empty id would widen the prefixes below beyond one mechanic.
+    if (!mechanicId) throw new Error('mechanicId is required to delete mechanic files');
+
+    // Mirrors the key layout of uploadProfileImage and uploadKycDocument.
+    const prefixes = [
+      `profiles/${mechanicId}/`,
+      ...['selfie', 'work-video', 'national-id'].map((folder) => `kyc/${folder}/${mechanicId}/`),
+    ];
+    const keys = new Set<string>();
+    const failed: string[] = [];
+
+    for (const url of storedUrls) {
+      const parsed = this.parseObjectKey(url);
+      if (parsed) keys.add(parsed.key);
+    }
+
+    for (const prefix of prefixes) {
+      try {
+        for (const key of await this.listKeys(prefix)) keys.add(key);
+      } catch (err) {
+        console.error(`[MinioClient] failed to list ${prefix}:`, err);
+        failed.push(prefix);
+      }
+    }
+
+    // One request per object: bulk DeleteObjects is rejected by some MinIO
+    // versions because of the SDK's checksum headers.
+    for (const key of keys) {
+      try {
+        await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));
+      } catch (err) {
+        console.error(`[MinioClient] failed to delete ${key}:`, err);
+        failed.push(key);
+      }
+    }
+
+    return failed;
+  }
+
+  private async listKeys(prefix: string): Promise<string[]> {
+    const keys: string[] = [];
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucketName,
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      for (const object of page.Contents ?? []) {
+        if (object.Key) keys.push(object.Key);
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return keys;
   }
 
   async objectExists(key: string): Promise<boolean> {

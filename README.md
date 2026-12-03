@@ -48,12 +48,46 @@ logout and token rotation take effect immediately.
 - `GET /api/mechanic/auth/start` and `/auth/callback`
 - `POST /api/mechanic/token/refresh`, `/logout`, and `/logout/all`
 - `GET /api/mechanic/verify-profile`
+- `POST /api/mechanic/account/delete`
 - `PUT /api/mechanic/profile`
 - `GET /api/mechanic/info`
 - `PUT /api/mechanic/skill-service`, `/location`, and `/verify-document`
 - `GET /health`
 
 Interactive API documentation is served at `/api-docs` in development.
+
+## Account deletion
+
+`POST /api/mechanic/account/delete` takes `{ "reason": "..." }` (required, up to
+500 characters) from a fully verified session. Accounts younger than 30 days get
+`403` with `data.canDeleteAt`.
+
+The API keeps a record in `deleted_mechanic` (identifiers, phone number, name,
+reason, dates) and deletes the mechanic and all related rows. It then deletes the
+mechanic app's tokens and sessions in Authentik. The Authentik user is kept,
+because the same phone number may also be a customer. Profile images and KYC
+files are deleted from storage last; this needs `s3:ListBucket` and
+`s3:DeleteObject`. Authentik or storage failures are logged and do not undo the
+deletion.
+
+To test with a younger account, set `ACCOUNT_DELETE_MIN_AGE_MINUTES`.
+
+Production does not synchronize the schema, so create the table before deploying:
+
+```sql
+CREATE TABLE deleted_mechanic (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  mechanic_uuid uuid NOT NULL,
+  mechanic_id varchar(8),
+  authentik_id varchar(255),
+  phone_number varchar(20) NOT NULL,
+  full_name varchar(100),
+  reason varchar(500) NOT NULL,
+  account_created_at timestamptz NOT NULL,
+  deleted_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "PK_c76542b389075b5f7828f7caaa3" PRIMARY KEY (id)
+);
+```
 
 ## Development commands
 

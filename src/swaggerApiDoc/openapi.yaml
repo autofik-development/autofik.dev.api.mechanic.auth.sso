@@ -140,6 +140,34 @@ paths:
         required: true
         content: { application/x-www-form-urlencoded: { schema: { type: object } } }
       responses: { '200': { description: Logout notification accepted } }
+  /api/mechanic/account/delete:
+    post:
+      tags: [Mechanic Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Permanently delete the authenticated mechanic account
+      description: >
+        Records the deletion, removes the mechanic from the database, ends their
+        mechanic-app tokens and sessions in Authentik (the Authentik user itself is
+        kept), then removes their profile images and KYC files from storage. The
+        account must be at least 30 days old.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500, example: "I no longer offer this service" }
+      responses:
+        '200': { description: Account deleted }
+        '400': { description: reason is missing or longer than 500 characters }
+        '401': { description: Missing, invalid or not fully verified session }
+        '403':
+          description: >
+            Account is younger than 30 days. data.canDeleteAt holds the earliest
+            deletion time (YYYY-MM-DD HH:mm:ss, UTC+7).
+        '404': { description: Account was already deleted by a concurrent request }
   /api/mechanic/verify-profile:
     get:
       tags: [Mechanic Profile]
