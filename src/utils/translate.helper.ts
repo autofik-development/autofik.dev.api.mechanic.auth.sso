@@ -33,10 +33,12 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'OAuth session cookie missing': 'បាត់ cookie សម័យ OAuth',
   'OAuth state mismatch': 'OAuth state មិនត្រូវគ្នា',
   'This account has been suspended': 'គណនីនេះត្រូវបានផ្អាក',
-  'Failed to set up user in identity provider': 'មិនអាចរៀបចំអ្នកប្រើប្រាស់នៅក្នុងអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
+  'Failed to set up user in identity provider':
+    'មិនអាចរៀបចំអ្នកប្រើប្រាស់នៅក្នុងអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
   'Failed to set up mechanic in identity provider': 'មិនអាចរៀបចំជាងនៅក្នុងអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
   'OAuth code exchange failed': 'ការផ្លាស់ប្តូរកូដ OAuth បានបរាជ័យ',
-  'Failed to obtain tokens from identity provider': 'មិនអាចទទួលបាន Token ពីអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
+  'Failed to obtain tokens from identity provider':
+    'មិនអាចទទួលបាន Token ពីអ្នកផ្តល់អត្តសញ្ញាណបានទេ',
 
   // OTP verification failures (MechanicOtpService)
   'Invalid OTP': 'កូដ OTP មិនត្រឹមត្រូវ',
@@ -59,6 +61,11 @@ const KM_TRANSLATIONS: Record<string, string> = {
   "status must be 'approved' or 'rejected'": "status ត្រូវតែជា 'approved' ឬ 'rejected'",
   'mechanicId is required': 'តម្រូវឱ្យមាន mechanicId',
   'Verify document status updated successfully': 'ស្ថានភាពឯកសារផ្ទៀងផ្ទាត់ត្រូវបានកែប្រែដោយជោគជ័យ',
+  'Valid customerId and mechanicId are required':
+    'តម្រូវឱ្យមាន customerId និង mechanicId ត្រឹមត្រូវ',
+  'score must be an integer from 1 to 5': 'score ត្រូវតែជាចំនួនគត់ពី 1 ដល់ 5',
+  'comment must be a string': 'comment ត្រូវតែជាអក្សរ',
+  'This customer has already rated this mechanic': 'អតិថិជននេះបានវាយតម្លៃជាងនេះរួចហើយ',
 
   // Validation
   'code is required (phone or requestId)': 'តម្រូវឱ្យមានកូដ (លេខទូរស័ព្ទ ឬ requestId)',
@@ -74,7 +81,8 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Missing id parameter': 'បាត់ប៉ារ៉ាម៉ែត្រ id',
   'Missing To or Body': 'បាត់ To ឬ Body',
   'Webhook token not configured': 'Webhook token មិនទាន់បានកំណត់រចនាសម្ព័ន្ធ',
-  'SMS gateway credentials not configured': 'ព័ត៌មានសម្គាល់ SMS gateway មិនទាន់បានកំណត់រចនាសម្ព័ន្ធ',
+  'SMS gateway credentials not configured':
+    'ព័ត៌មានសម្គាល់ SMS gateway មិនទាន់បានកំណត់រចនាសម្ព័ន្ធ',
   'SMS send failed': 'ការផ្ញើ SMS បរាជ័យ',
 
   // Account deletion
@@ -106,10 +114,13 @@ const KM_TRANSLATIONS: Record<string, string> = {
 
   // Success - mechanic
   'Mechanic OTP request sent successfully': 'ការស្នើសុំកូដ OTP របស់ជាងត្រូវបានផ្ញើដោយជោគជ័យ',
-  'Mechanic SMS OTP request sent successfully': 'ការស្នើសុំកូដ OTP តាម SMS របស់ជាងត្រូវបានផ្ញើដោយជោគជ័យ',
-  'Mechanic Telegram OTP verified successfully': 'កូដ OTP តាម Telegram របស់ជាងត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ',
+  'Mechanic SMS OTP request sent successfully':
+    'ការស្នើសុំកូដ OTP តាម SMS របស់ជាងត្រូវបានផ្ញើដោយជោគជ័យ',
+  'Mechanic Telegram OTP verified successfully':
+    'កូដ OTP តាម Telegram របស់ជាងត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ',
   'Mechanic SMS OTP verified successfully': 'កូដ OTP តាម SMS របស់ជាងត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ',
-  'Mechanic Telegram OTP resent successfully': 'កូដ OTP តាម Telegram របស់ជាងត្រូវបានផ្ញើឡើងវិញដោយជោគជ័យ',
+  'Mechanic Telegram OTP resent successfully':
+    'កូដ OTP តាម Telegram របស់ជាងត្រូវបានផ្ញើឡើងវិញដោយជោគជ័យ',
   'Mechanic SMS OTP resent successfully': 'កូដ OTP តាម SMS របស់ជាងត្រូវបានផ្ញើឡើងវិញដោយជោគជ័យ',
   'Mechanic session refreshed successfully': 'សម័យប្រើប្រាស់របស់ជាងត្រូវបានធ្វើឱ្យស្រស់ដោយជោគជ័យ',
   'Mechanic logged out successfully': 'ជាងបានចាកចេញដោយជោគជ័យ',
@@ -118,6 +129,7 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Skill service updated successfully': 'សេវាកម្មជំនាញត្រូវបានកែប្រែដោយជោគជ័យ',
   'Verify documents updated successfully': 'ឯកសារផ្ទៀងផ្ទាត់ត្រូវបានកែប្រែដោយជោគជ័យ',
   'Online status updated successfully': 'ស្ថានភាពអនឡាញត្រូវបានកែប្រែដោយជោគជ័យ',
+  'Rating submitted successfully': 'ការវាយតម្លៃត្រូវបានដាក់ស្នើដោយជោគជ័យ',
   "onlineStatus must be 'online' or 'offline'": "onlineStatus ត្រូវតែជា 'online' ឬ 'offline'",
 
   // Upload

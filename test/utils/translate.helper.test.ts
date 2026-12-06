@@ -11,6 +11,20 @@ describe('translateMessage', () => {
     expect(translateMessage('User not found', Language.KM)).toBe('រកមិនឃើញអ្នកប្រើប្រាស់');
   });
 
+  it.each([
+    [
+      'Valid customerId and mechanicId are required',
+      'តម្រូវឱ្យមាន customerId និង mechanicId ត្រឹមត្រូវ',
+    ],
+    ['score must be an integer from 1 to 5', 'score ត្រូវតែជាចំនួនគត់ពី 1 ដល់ 5'],
+    ['comment must be a string', 'comment ត្រូវតែជាអក្សរ'],
+    ['This customer has already rated this mechanic', 'អតិថិជននេះបានវាយតម្លៃជាងនេះរួចហើយ'],
+    ['Rating submitted successfully', 'ការវាយតម្លៃត្រូវបានដាក់ស្នើដោយជោគជ័យ'],
+  ])('translates rating message "%s" to Khmer and preserves English', (english, khmer) => {
+    expect(translateMessage(english, Language.EN)).toBe(english);
+    expect(translateMessage(english, Language.KM)).toBe(khmer);
+  });
+
   it('falls back to the original message when no Khmer translation exists', () => {
     const dynamic = 'Something unexpected happened from a downstream provider';
     expect(translateMessage(dynamic, Language.KM)).toBe(dynamic);

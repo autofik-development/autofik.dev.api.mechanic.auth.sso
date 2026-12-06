@@ -10,12 +10,9 @@ import {
 } from 'typeorm';
 import { Mechanic } from './mechanic';
 
-// One row per completed SOS job rated by a user. sos_id is an external
-// reference — SOS/booking lifecycle is owned by another service, this table
-// only records that (user, sos) has been rated and feeds the MechanicRate
-// aggregate (rating_avg/rating_count).
+// One row per customer rating for a mechanic; feeds the MechanicRate aggregate.
 @Entity('mechanic_rating_logs')
-@Unique(['userId', 'sosId'])
+@Unique('UQ_mechanic_rating_logs_user_mechanic', ['userId', 'mechanicId'])
 @Check('CHK_mechanic_rating_logs_score', 'score BETWEEN 1 AND 5')
 export class MechanicRatingLog {
   @PrimaryGeneratedColumn('uuid')
@@ -27,8 +24,8 @@ export class MechanicRatingLog {
   @Column({ type: 'uuid', name: 'user_id' })
   userId!: string;
 
-  @Column({ type: 'varchar', name: 'sos_id', length: 100 })
-  sosId!: string;
+  @Column({ type: 'varchar', name: 'sos_id', length: 100, nullable: true })
+  sosId?: string;
 
   @Column({ type: 'smallint', name: 'score' })
   score!: number;

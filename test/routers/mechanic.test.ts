@@ -38,6 +38,7 @@ vi.mock('../../src/controller', () => ({
   ]),
   MechanicLocationController: makeController(['updateLocation']),
   MechanicAccountController: makeController(['deleteAccount']),
+  MechanicRateController: makeController(['rateMechanic']),
 }));
 
 vi.mock('../../src/middleware/mechanicMiddleware', () => ({
@@ -88,6 +89,7 @@ describe('mechanic router', () => {
       { path: '/account/delete', methods: ['post'] },
       { path: '/verify-profile', methods: ['get'] },
       { path: '/info', methods: ['get'] },
+      { path: '/:customerId/rate', methods: ['post'] },
       { path: '/all', methods: ['get'] },
       { path: '/:mechanicId/verify-document', methods: ['get'] },
       { path: '/profile', methods: ['put'] },
@@ -121,6 +123,15 @@ describe('mechanic router', () => {
 
     expect(layer.route.stack).toHaveLength(2);
     expect(layer.route.stack[0].handle).toBe(requireAuth);
+  });
+
+  it('protects mechanic rating with requireMicroserviceAdminToken', () => {
+    const layer = (router.stack as RouteLayer[]).find(
+      (l) => l.route?.path === '/:customerId/rate',
+    ) as unknown as { route: { stack: { handle: unknown }[] } };
+
+    expect(layer.route.stack).toHaveLength(2);
+    expect(layer.route.stack[0].handle).toBe(requireMicroserviceAdminToken);
   });
 
   it('protects the location route behind requireAuth', () => {

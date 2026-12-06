@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Autofik Mechanic SSO API
-  version: "1.0.0"
+  version: '1.0.0'
   description: Mechanic-only OTP, OAuth2/OIDC, session, profile, and KYC API.
 servers:
   - url: http://localhost:4000
@@ -31,7 +31,7 @@ components:
       type: object
       required: [phone]
       properties:
-        phone: { type: string, example: "+855123456789" }
+        phone: { type: string, example: '+855123456789' }
         appHash: { type: string }
     OtpVerify:
       type: object
@@ -39,7 +39,7 @@ components:
       properties:
         phone: { type: string }
         requestId: { type: string }
-        code: { type: string, example: "12345" }
+        code: { type: string, example: '12345' }
         deviceId: { type: string }
     Error:
       type: object
@@ -158,7 +158,7 @@ paths:
               type: object
               required: [reason]
               properties:
-                reason: { type: string, maxLength: 500, example: "I no longer offer this service" }
+                reason: { type: string, maxLength: 500, example: 'I no longer offer this service' }
       responses:
         '200': { description: Account deleted }
         '400': { description: reason is missing or longer than 500 characters }
@@ -192,6 +192,33 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Get mechanic information
       responses: { '200': { description: Mechanic information returned } }
+  /api/mechanic/{customerId}/rate:
+    post:
+      tags: [Mechanic Admin]
+      security: [{ microserviceAdminTokenAuth: [] }]
+      summary: Submit a customer's rating for a mechanic
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mechanicId, score]
+              properties:
+                mechanicId: { type: string, format: uuid }
+                score: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        '201': { description: Rating submitted and aggregate updated }
+        '400': { description: Required customer/job details or score are invalid }
+        '401': { description: Invalid microservice admin token }
+        '404': { description: Mechanic not found }
+        '409': { description: Customer already rated this job }
   /api/mechanic/update-status:
     put:
       tags: [Mechanic Profile]

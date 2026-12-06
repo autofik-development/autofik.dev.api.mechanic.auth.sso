@@ -66,7 +66,7 @@ export const ErrorCodeUtiles = {
   ALREADY_RATED: {
     code: 'ALREADY_RATED',
     statusCode: 409,
-    message: 'This SOS job has already been rated',
+    message: 'This customer has already rated this mechanic',
   },
   KYC_NOT_FOUND: {
     code: 'KYC_NOT_FOUND',
