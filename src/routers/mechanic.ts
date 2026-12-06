@@ -7,6 +7,7 @@ import {
   MechanicVerifyDocumentController,
   MechanicLocationController,
   MechanicAccountController,
+  MechanicRateController,
 } from '../controller';
 import {
   requireAuth,
@@ -30,6 +31,7 @@ const skillServiceController = new MechanicSkillServiceController();
 const verifyDocumentController = new MechanicVerifyDocumentController();
 const locationController = new MechanicLocationController();
 const accountController = new MechanicAccountController();
+const rateController = new MechanicRateController();
 
 router.get('/auth/start', controller.authStart);
 router.get('/auth/callback', controller.authCallback);
@@ -51,6 +53,7 @@ router.get(
   profileController.getProfile,
 );
 router.get('/info', requireAuthForSetup, infoController.info);
+router.post('/:customerId/rate', requireMicroserviceAdminToken, rateController.rateMechanic);
 
 router.get('/all', requireMicroserviceAdminToken, profileController.listMechanics);
 router.get(

@@ -70,7 +70,9 @@ describe('MechanicRateService', () => {
 
       const result = await service.getRate('mechanic-1');
 
-      expect(hoisted.rateRepo.findOne).toHaveBeenCalledWith({ where: { mechanicId: 'mechanic-1' } });
+      expect(hoisted.rateRepo.findOne).toHaveBeenCalledWith({
+        where: { mechanicId: 'mechanic-1' },
+      });
       expect(result).toEqual({ mechanicId: 'mechanic-1', ratingCount: 3 });
     });
   });
@@ -79,7 +81,6 @@ describe('MechanicRateService', () => {
     const input = {
       mechanicId: 'mechanic-1',
       userId: 'user-1',
-      sosId: 'sos-1',
       score: 5,
     };
 
@@ -93,7 +94,7 @@ describe('MechanicRateService', () => {
       expect(hoisted.txLogRepo.save).not.toHaveBeenCalled();
     });
 
-    it('throws ALREADY_RATED when this user already rated this sos job', async () => {
+    it('throws ALREADY_RATED when this customer already rated this mechanic', async () => {
       hoisted.ratingLogRepo.findOne.mockResolvedValue({ id: 'log-1' });
 
       await expect(service.rateMechanic(input)).rejects.toMatchObject({
@@ -110,7 +111,6 @@ describe('MechanicRateService', () => {
         expect.objectContaining({
           mechanicId: 'mechanic-1',
           userId: 'user-1',
-          sosId: 'sos-1',
           score: 5,
         }),
       );

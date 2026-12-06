@@ -59,6 +59,10 @@ const KM_TRANSLATIONS: Record<string, string> = {
   "status must be 'approved' or 'rejected'": "status ត្រូវតែជា 'approved' ឬ 'rejected'",
   'mechanicId is required': 'តម្រូវឱ្យមាន mechanicId',
   'Verify document status updated successfully': 'ស្ថានភាពឯកសារផ្ទៀងផ្ទាត់ត្រូវបានកែប្រែដោយជោគជ័យ',
+  'Valid customerId and mechanicId are required': 'តម្រូវឱ្យមាន customerId និង mechanicId ត្រឹមត្រូវ',
+  'score must be an integer from 1 to 5': 'score ត្រូវតែជាចំនួនគត់ពី 1 ដល់ 5',
+  'comment must be a string': 'comment ត្រូវតែជាអក្សរ',
+  'This customer has already rated this mechanic': 'អតិថិជននេះបានវាយតម្លៃជាងនេះរួចហើយ',
 
   // Validation
   'code is required (phone or requestId)': 'តម្រូវឱ្យមានកូដ (លេខទូរស័ព្ទ ឬ requestId)',
@@ -118,6 +122,7 @@ const KM_TRANSLATIONS: Record<string, string> = {
   'Skill service updated successfully': 'សេវាកម្មជំនាញត្រូវបានកែប្រែដោយជោគជ័យ',
   'Verify documents updated successfully': 'ឯកសារផ្ទៀងផ្ទាត់ត្រូវបានកែប្រែដោយជោគជ័យ',
   'Online status updated successfully': 'ស្ថានភាពអនឡាញត្រូវបានកែប្រែដោយជោគជ័យ',
+  'Rating submitted successfully': 'ការវាយតម្លៃត្រូវបានដាក់ស្នើដោយជោគជ័យ',
   "onlineStatus must be 'online' or 'offline'": "onlineStatus ត្រូវតែជា 'online' ឬ 'offline'",
 
   // Upload

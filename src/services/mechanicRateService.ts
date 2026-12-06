@@ -6,7 +6,6 @@ import { AuthError, ErrorCodeUtiles } from '../utils';
 export type RateMechanicInput = {
   mechanicId: string;
   userId: string;
-  sosId: string;
   score: number;
   comment?: string;
 };
@@ -29,7 +28,7 @@ export class MechanicRateService {
   }
 
   async rateMechanic(input: RateMechanicInput): Promise<MechanicRate> {
-    const { mechanicId, userId, sosId, score, comment } = input;
+    const { mechanicId, userId, score, comment } = input;
 
     const mechanic = await this.mechanicRepository.findOne({ where: { id: mechanicId } });
     if (!mechanic) {
@@ -40,7 +39,7 @@ export class MechanicRateService {
       );
     }
 
-    const existingLog = await this.ratingLogRepository.findOne({ where: { userId, sosId } });
+    const existingLog = await this.ratingLogRepository.findOne({ where: { userId, mechanicId } });
     if (existingLog) {
       throw new AuthError(
         ErrorCodeUtiles.ALREADY_RATED.code,
@@ -54,7 +53,7 @@ export class MechanicRateService {
       const rateRepo = manager.getRepository(MechanicRate);
 
       try {
-        await logRepo.save(logRepo.create({ mechanicId, userId, sosId, score, comment }));
+        await logRepo.save(logRepo.create({ mechanicId, userId, score, comment }));
       } catch (err) {
         if (this.isUniqueViolation(err)) {
           throw new AuthError(
