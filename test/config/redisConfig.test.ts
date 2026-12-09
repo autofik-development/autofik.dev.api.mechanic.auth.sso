@@ -43,6 +43,7 @@ describe('redisConfig', () => {
     expect(hoisted.mockRedisCtor).toHaveBeenCalledTimes(1);
     expect(hoisted.mockRedisCtor).toHaveBeenCalledWith('redis://localhost:6379', {
       lazyConnect: true,
+      enableReadyCheck: false,
     });
     expect(client).toBeDefined();
   });
@@ -57,10 +58,7 @@ describe('redisConfig', () => {
     expect(hoisted.mockOn).toHaveBeenCalledWith('error', expect.any(Function));
     const errorHandler = hoisted.mockOn.mock.calls[0][1];
     errorHandler(new Error('connection refused'));
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      '[Redis] Connection error:',
-      'connection refused',
-    );
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[Redis] Connection error:', 'connection refused');
 
     consoleErrorSpy.mockRestore();
   });
