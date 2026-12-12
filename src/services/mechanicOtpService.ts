@@ -21,6 +21,11 @@ const MIN_TTL_SECONDS = 30;
 const MAX_TTL_SECONDS = 3600;
 const OTP_CODE_LENGTH = 6;
 
+// Fixed-OTP phone: no Telegram/SMS is sent. The request id is generated as usual
+// and the code is always FIXED_OTP_CODE. Digits only, so spaces/+ don't matter.
+const FIXED_OTP_PHONE_DIGITS = '85566381142';
+const FIXED_OTP_CODE = '123456';
+
 const VERIFICATION_ERROR_MESSAGES: Record<string, string> = {
   code_invalid: 'Invalid verification code',
   code_max_attempts_exceeded: 'Too many attempts, request a new code',
@@ -269,6 +274,10 @@ export class MechanicOtpService {
   ): Promise<OtpRequestResult> {
     await this.invalidateActiveOtp(phone);
 
+    if (this.isFixedOtpPhone(phone)) {
+      return this.issueFixedOtp(phone, mechanicId, ttl);
+    }
+
     const sent = await this.getGatewayClient().sendVerificationMessage({
       phone_number: phone,
       code_length: OTP_CODE_LENGTH,
@@ -314,6 +323,10 @@ export class MechanicOtpService {
     appHash?: string,
     lang?: Language,
   ): Promise<OtpRequestResult> {
+    if (this.isFixedOtpPhone(phone)) {
+      return this.issueFixedOtp(phone, mechanicId, ttl);
+    }
+
     await enforceSmsOtpRateLimit(phone);
     await this.invalidateActiveOtp(phone);
 
@@ -340,6 +353,39 @@ export class MechanicOtpService {
       expiresAt: this.formatExpiresAt(expiresAt),
       expiredCodeIn: ttl,
       channel: 'sms',
+    };
+  }
+
+  private isFixedOtpPhone(phone: string): boolean {
+    return phone.replace(/\D/g, '') === FIXED_OTP_PHONE_DIGITS;
+  }
+
+  // Same Redis shape as a real request, so verifyOtp and the Authentik login
+  // that follows it run unchanged. Nothing is sent to Telegram or SMS.
+  private async issueFixedOtp(
+    phone: string,
+    mechanicId: string | undefined,
+    ttl: number,
+  ): Promise<OtpRequestResult> {
+    await this.invalidateActiveOtp(phone);
+    const requestId = this.generateRequestId();
+    const expiresAt = new Date(Date.now() + ttl * 1000);
+    const data: OtpRedisData = {
+      phone,
+      mechanicId,
+      channel: Channel.OTP_TELEGRAM,
+      smsCode: FIXED_OTP_CODE,
+    };
+    const redis = getRedisClient();
+    await redis.set(`otp:${requestId}`, JSON.stringify(data), 'EX', ttl);
+    await redis.set(`otp_active:${phone}`, requestId, 'EX', ttl);
+    console.log(`[MechanicOtpService] fixed-OTP phone ${phone}, requestId: ${requestId}`);
+
+    return {
+      requestId,
+      expiresAt: this.formatExpiresAt(expiresAt),
+      expiredCodeIn: ttl,
+      channel: 'telegram',
     };
   }
 

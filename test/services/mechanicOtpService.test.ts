@@ -954,6 +954,134 @@ describe('MechanicOtpService', () => {
     });
   });
 
+  describe('fixed-OTP phone (+855 66381142)', () => {
+    const FIXED_VARIANTS = ['+85566381142', '+855 66381142', '855 66 381 142', '+855-66-381-142'];
+
+    it.each(FIXED_VARIANTS)(
+      'requestOtp(%s) skips Telegram and SMS and stores code 123456 under a generated requestId',
+      async (phone) => {
+        const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        const service = new MechanicOtpService();
+        const result = await service.requestOtp(phone, 'mech-1');
+
+        expect(hoisted.mockSendVerificationMessage).not.toHaveBeenCalled();
+        expect(hoisted.mockSendOtp).not.toHaveBeenCalled();
+        expect(result.requestId).toMatch(/^\d{15}$/);
+        expect(result.channel).toBe('telegram');
+        expect(result.expiredCodeIn).toBe(300);
+        expect(result.expiresAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+
+        const otpCall = hoisted.mockRedis.set.mock.calls.find((c: unknown[]) =>
+          (c[0] as string).startsWith('otp:'),
+        )!;
+        expect(otpCall[0]).toBe(`otp:${result.requestId}`);
+        const stored = JSON.parse(otpCall[1] as string);
+        expect(stored).toMatchObject({
+          phone,
+          mechanicId: 'mech-1',
+          channel: Channel.OTP_TELEGRAM,
+          smsCode: '123456',
+        });
+        expect(hoisted.mockRedis.set).toHaveBeenCalledWith(
+          `otp_active:${phone}`,
+          result.requestId,
+          'EX',
+          300,
+        );
+        logSpy.mockRestore();
+      },
+    );
+
+    it('resendOtp also skips Telegram and SMS', async () => {
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const service = new MechanicOtpService();
+      const result = await service.resendOtp('+85566381142', 'mech-1');
+
+      expect(hoisted.mockSendVerificationMessage).not.toHaveBeenCalled();
+      expect(hoisted.mockSendOtp).not.toHaveBeenCalled();
+      expect(result.requestId).toMatch(/^\d{15}$/);
+      logSpy.mockRestore();
+    });
+
+    it('sendSmsOtp does not send an SMS for the fixed phone', async () => {
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const service = new MechanicOtpService();
+      const result = await service.sendSmsOtp('+85566381142', 'mech-1');
+
+      expect(hoisted.mockSendOtp).not.toHaveBeenCalled();
+      expect(result.requestId).toMatch(/^\d{15}$/);
+      logSpy.mockRestore();
+    });
+
+    it('invalidates any previous active OTP for the fixed phone', async () => {
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      hoisted.mockRedis.get.mockResolvedValue('old-req-id');
+
+      const service = new MechanicOtpService();
+      await service.requestOtp('+85566381142');
+
+      expect(hoisted.mockRedis.del).toHaveBeenCalledWith('otp:old-req-id');
+      expect(hoisted.mockRedis.del).toHaveBeenCalledWith('otp_active:+85566381142');
+      logSpy.mockRestore();
+    });
+
+    it('verifyOtp accepts 123456 for the fixed phone without calling the gateway', async () => {
+      hoisted.mockRedis.get.mockResolvedValue(
+        JSON.stringify({
+          phone: '+85566381142',
+          mechanicId: 'mech-1',
+          channel: Channel.OTP_TELEGRAM,
+          smsCode: '123456',
+        }),
+      );
+
+      const service = new MechanicOtpService();
+      const result = await service.verifyOtp('req_fixed', '123456');
+
+      expect(result.verified).toBe(true);
+      expect(result.phone).toBe('+85566381142');
+      expect(result.otpToken).toBeTypeOf('string');
+      expect(hoisted.mockCheckVerificationStatus).not.toHaveBeenCalled();
+      expect(hoisted.mockRedis.del).toHaveBeenCalledWith('otp:req_fixed');
+    });
+
+    it('verifyOtp rejects any other code for the fixed phone', async () => {
+      hoisted.mockRedis.get.mockResolvedValue(
+        JSON.stringify({
+          phone: '+85566381142',
+          channel: Channel.OTP_TELEGRAM,
+          smsCode: '123456',
+        }),
+      );
+
+      const service = new MechanicOtpService();
+      const result = await service.verifyOtp('req_fixed', '654321');
+
+      expect(result).toMatchObject({ verified: false, error: 'Invalid verification code' });
+      expect(hoisted.mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('does not affect other phone numbers (similar numbers still use Telegram)', async () => {
+      hoisted.mockSendVerificationMessage.mockResolvedValue({
+        success: true,
+        result: { request_id: 'req_other', phone_number: '+85566381143' },
+      });
+
+      const service = new MechanicOtpService();
+      const result = await service.requestOtp('+85566381143', 'mech-2');
+
+      expect(hoisted.mockSendVerificationMessage).toHaveBeenCalled();
+      expect(result.requestId).toBe('req_other');
+      const otpCall = hoisted.mockRedis.set.mock.calls.find((c: unknown[]) =>
+        (c[0] as string).startsWith('otp:req_other'),
+      )!;
+      expect(JSON.parse(otpCall[1] as string).smsCode).toBeUndefined();
+    });
+  });
+
   describe('linkToMechanic', () => {
     it('updates the audit record and stores the setup token in Redis', async () => {
       const service = new MechanicOtpService();
