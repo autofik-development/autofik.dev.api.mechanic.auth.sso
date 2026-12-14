@@ -11,14 +11,37 @@ const hoisted = vi.hoisted(() => {
 
   return {
     mockGetSigningKey: vi.fn(),
+    mockReload: vi.fn(),
   };
 });
 
-vi.mock('jwks-rsa', () => ({
-  default: vi.fn(() => ({ getSigningKey: hoisted.mockGetSigningKey })),
-}));
+// jose fetches the JWKS over HTTP; stand in a key getter driven by
+// mockGetSigningKey so each test picks the "public key" (an HS256 secret).
+vi.mock('jose', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('jose')>();
+  return {
+    ...actual,
+    createRemoteJWKSet: vi.fn(() =>
+      Object.assign(
+        async () => {
+          const key = await hoisted.mockGetSigningKey();
+          return new TextEncoder().encode(key.getPublicKey());
+        },
+        { reload: hoisted.mockReload },
+      ),
+    ),
+  };
+});
 
-import { verifyLogoutToken, extractNonUuidBearer } from '../../src/utils/authVerifyUtiles';
+import { errors as joseErrors } from 'jose';
+import {
+  verifyLogoutToken,
+  extractNonUuidBearer,
+  verifyAuthentikJwt,
+  warmAuthentikJwks,
+  isAuthKeysUnavailable,
+  AuthKeysUnavailableError,
+} from '../../src/utils/authVerifyUtiles';
 
 // The JWKS mock returns this string as the "public key"; we sign test tokens
 // with the same string (HS256) so jwt.verify passes natively.
@@ -131,4 +154,72 @@ describe('extractNonUuidBearer', () => {
     expect(extractNonUuidBearer(asReq())).toBeUndefined();
     expect(extractNonUuidBearer(asReq('Basic dXNlcjpwYXNz'))).toBeUndefined();
   });
+});
+
+describe('verifyAuthentikJwt key lookup failures', () => {
+  const token = () =>
+    jwt.sign({ sub: 'm' }, JWKS_TEST_SECRET, {
+      algorithm: 'HS256',
+      issuer: ISSUER,
+      audience: AUDIENCE,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('verifies a valid token with the default issuer and audience', async () => {
+    hoisted.mockGetSigningKey.mockResolvedValue({ getPublicKey: () => JWKS_TEST_SECRET });
+    await expect(verifyAuthentikJwt(token())).resolves.toMatchObject({ sub: 'm' });
+  });
+
+  it('wraps a network failure as AuthKeysUnavailableError (retryable)', async () => {
+    hoisted.mockGetSigningKey.mockRejectedValue(new Error('fetch failed'));
+    const err = await verifyAuthentikJwt(token()).catch((e: unknown) => e);
+    expect(isAuthKeysUnavailable(err)).toBe(true);
+    expect((err as Error).message).toMatch(/fetch failed/);
+  });
+
+  it('wraps a non-Error rejection too', async () => {
+    hoisted.mockGetSigningKey.mockRejectedValue('socket hang up');
+    const err = await verifyAuthentikJwt(token()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AuthKeysUnavailableError);
+    expect((err as Error).message).toMatch(/socket hang up/);
+  });
+
+  it.each([
+    ['no matching key', () => new joseErrors.JWKSNoMatchingKey()],
+    ['multiple matching keys', () => new joseErrors.JWKSMultipleMatchingKeys()],
+  ])('keeps %s as a token error, not an outage', async (_label, makeErr) => {
+    hoisted.mockGetSigningKey.mockRejectedValue(makeErr());
+    const err = await verifyAuthentikJwt(token()).catch((e: unknown) => e);
+    expect(isAuthKeysUnavailable(err)).toBe(false);
+    expect(err).toBeInstanceOf(joseErrors.JOSEError);
+  });
+});
+
+describe('warmAuthentikJwks', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('preloads the key set', async () => {
+    hoisted.mockReload.mockResolvedValue(undefined);
+    await warmAuthentikJwks();
+    expect(hoisted.mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[new Error('authentik down')], ['authentik down']])(
+    'never throws when Authentik is unreachable at boot (%s)',
+    async (failure) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      hoisted.mockReload.mockRejectedValue(failure);
+      await expect(warmAuthentikJwks()).resolves.toBeUndefined();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('warmAuthentikJwks'),
+        'authentik down',
+      );
+      warn.mockRestore();
+    },
+  );
 });

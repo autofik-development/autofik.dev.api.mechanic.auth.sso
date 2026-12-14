@@ -1,41 +1,88 @@
-import jwt from 'jsonwebtoken';
-import jwksRsa from 'jwks-rsa';
+import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { Request } from 'express';
 import { UUID_RE } from './errorsUtiles';
 
 const baseUrl = (process.env.AUTHENTIK_URL || '').replace(/\/$/, '');
 const slug = process.env.AUTHENTIK_MECHANIC_FREELAND_APP_SLUG || '';
 
-// Signing keys are cached per kid. jwks-rsa's default 10 minutes meant a
-// JWKS download from Authentik, over the public internet, every 10 minutes,
-// and every token check on the pod waited for it: the gateway saw that as
-// verify-token / profile timing out. A rotated key has a new kid, so it is
-// still fetched the first time a token signed with it shows up.
-const JWKS_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// The gateway calls verify-token / profile on every request, so the hot path
+// must not wait on Authentik. The key set is held in memory and refetched only
+// when it goes stale or a token names a kid we have not seen (key rotation),
+// and concurrent requests share a single in-flight fetch — jwks-rsa's per-kid
+// cache and 10-per-minute rate limit turned bursts into timeouts and 401s.
+const JWKS_OPTIONS = {
+  timeoutDuration: 5_000, // fail fast instead of hanging the caller
+  cooldownDuration: 30_000, // min gap between refetches triggered by unknown kids
+  cacheMaxAge: 24 * 60 * 60 * 1000, // signing keys rarely rotate
+};
 
-const mechanicJwksClient = jwksRsa({
-  jwksUri: `${baseUrl}/application/o/${slug}/jwks/`,
-  cache: true,
-  cacheMaxAge: JWKS_CACHE_MAX_AGE_MS,
-  rateLimit: true,
-});
+// Tolerates small clock drift between this host and Authentik, which would
+// otherwise reject freshly issued tokens intermittently.
+const CLOCK_TOLERANCE_SECONDS = 30;
+
+type RemoteJwks = ReturnType<typeof createRemoteJWKSet>;
+let jwks: RemoteJwks | undefined;
+
+// Built lazily so a missing AUTHENTIK_URL fails the request, not the import.
+function getJwks(): RemoteJwks {
+  jwks ??= createRemoteJWKSet(new URL(`${baseUrl}/application/o/${slug}/jwks/`), JWKS_OPTIONS);
+  return jwks;
+}
+
+// Thrown when the token could not be checked because Authentik's key set was
+// unreachable — not because the token is bad. Middleware answers 503 for
+// this (callers may retry) and 401 for everything else (callers must not).
+export class AuthKeysUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super(
+      `Authentik signing keys unavailable: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+    this.name = 'AuthKeysUnavailableError';
+  }
+}
+
+export function isAuthKeysUnavailable(err: unknown): err is AuthKeysUnavailableError {
+  return err instanceof AuthKeysUnavailableError;
+}
+
+// Wraps key lookup so infrastructure failures are told apart from token
+// failures. An unknown kid is the token's fault (forged, or from another
+// app), so it stays a token error.
+const resolveKey: JWTVerifyGetKey = async (header, input) => {
+  try {
+    return await getJwks()(header, input);
+  } catch (err) {
+    if (err instanceof joseErrors.JWKSNoMatchingKey) throw err;
+    if (err instanceof joseErrors.JWKSMultipleMatchingKeys) throw err;
+    throw new AuthKeysUnavailableError(err);
+  }
+};
+
+// Fetches the key set once at startup so the first requests after a deploy
+// do not all wait on Authentik. Never throws: if Authentik is down at boot,
+// keys are fetched on first use instead.
+export async function warmAuthentikJwks(): Promise<void> {
+  try {
+    await getJwks().reload();
+  } catch (err) {
+    console.warn(
+      '[warmAuthentikJwks] could not preload Authentik signing keys:',
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
 
 export async function verifyAuthentikJwt(
   token: string,
   audience?: string,
   issuer?: string,
 ): Promise<Record<string, unknown>> {
-  const decoded = jwt.decode(token, { complete: true });
-  const kid = (decoded?.header as jwt.JwtHeader)?.kid;
-
-  const expectedIssuer = issuer || `${baseUrl}/application/o/${slug}/`;
-  const signingKey = await mechanicJwksClient.getSigningKey(kid);
-  const publicKey = signingKey.getPublicKey();
-
-  return jwt.verify(token, publicKey, {
-    issuer: expectedIssuer,
+  const { payload } = await jwtVerify(token, resolveKey, {
+    issuer: issuer || `${baseUrl}/application/o/${slug}/`,
     audience: audience || process.env.AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID,
-  }) as Record<string, unknown>;
+    clockTolerance: CLOCK_TOLERANCE_SECONDS,
+  });
+  return payload as Record<string, unknown>;
 }
 
 const BACKCHANNEL_LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
