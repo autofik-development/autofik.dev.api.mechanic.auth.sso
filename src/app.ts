@@ -11,7 +11,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { webhookRouter, mechanicRouter, mechanicVerifyTokenRouter } from './routers';
 import { AppDataSource, getRedisClient } from './config';
-import { ApiResponse } from './utils';
+import { ApiResponse, warmAuthentikJwks } from './utils';
 import { languageMiddleware } from './middleware/languageMiddleware';
 import { setupSwagger } from './swaggerApiDoc/swagger';
 dotenv.config({
@@ -141,6 +141,9 @@ async function startServer() {
       console.log(`Server is running at http://localhost:${PORT}`);
       console.log(`Database: ${AppDataSource.isInitialized ? 'Connected' : 'Disconnected'}`);
     });
+
+    // Preload Authentik signing keys so early requests do not wait on them.
+    void warmAuthentikJwks();
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);

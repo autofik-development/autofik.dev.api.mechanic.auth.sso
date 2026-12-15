@@ -48,9 +48,18 @@ vi.mock('../../src/config/postgresqlConfigs', () => ({
   },
 }));
 
-vi.mock('jwks-rsa', () => ({
-  default: vi.fn(() => ({ getSigningKey: hoisted.mockGetSigningKey })),
-}));
+// jose fetches the JWKS over HTTP; stand in a key getter driven by
+// mockGetSigningKey so each test picks the "public key" (an HS256 secret).
+vi.mock('jose', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('jose')>();
+  return {
+    ...actual,
+    createRemoteJWKSet: vi.fn(() => async () => {
+      const key = await hoisted.mockGetSigningKey();
+      return new TextEncoder().encode(key.getPublicKey());
+    }),
+  };
+});
 
 import {
   requireAuth,
@@ -207,8 +216,17 @@ describe('requireAuthForSetup', () => {
   // ── AUTHENTIK JWT PATH ─────────────────────────────────────────────────────
 
   describe('Authentik JWT path', () => {
-    it('returns 401 when JWKS key retrieval fails', async () => {
+    it('returns 503 (retryable) when Authentik keys cannot be fetched', async () => {
       hoisted.mockGetSigningKey.mockRejectedValue(new Error('JWKS unavailable'));
+      const { req, res, next, status } = makeReqRes(`Bearer ${FAKE_JWT}`);
+      await requireAuthForSetup(req, res, next);
+      expect(status).toHaveBeenCalledWith(503);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('returns 401 (not retryable) when no Authentik key matches the token kid', async () => {
+      const { errors } = await import('jose');
+      hoisted.mockGetSigningKey.mockRejectedValue(new errors.JWKSNoMatchingKey());
       const { req, res, next, status } = makeReqRes(`Bearer ${FAKE_JWT}`);
       await requireAuthForSetup(req, res, next);
       expect(status).toHaveBeenCalledWith(401);
@@ -417,11 +435,11 @@ describe('requireAuth', () => {
   });
 
   describe('Authentik JWT path', () => {
-    it('returns 401 when JWKS key retrieval fails', async () => {
+    it('returns 503 (retryable) when Authentik keys cannot be fetched', async () => {
       hoisted.mockGetSigningKey.mockRejectedValue(new Error('JWKS unavailable'));
       const { req, res, next, status } = makeReqRes(`Bearer ${FAKE_JWT}`);
       await requireAuth(req, res, next);
-      expect(status).toHaveBeenCalledWith(401);
+      expect(status).toHaveBeenCalledWith(503);
       expect(next).not.toHaveBeenCalled();
     });
 
