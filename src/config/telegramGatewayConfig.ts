@@ -65,7 +65,23 @@ export class TelegramGatewayClient {
     payload?: string;
     ttl?: number;
   }): Promise<TelegramGatewayResult<TelegramGatewayRequestStatus>> {
-    return this.call('sendVerificationMessage', params);
+    const configuredTimeout = process.env.OTP_REQUEST_TIMEOUT_MS?.trim();
+    if (!configuredTimeout) {
+      return {
+        success: false,
+        error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
+      };
+    }
+
+    const timeout = Number(configuredTimeout);
+    if (!Number.isInteger(timeout)) {
+      return {
+        success: false,
+        error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.',
+      };
+    }
+
+    return this.call('sendVerificationMessage', params, timeout);
   }
 
   async checkSendAbility(
@@ -88,6 +104,7 @@ export class TelegramGatewayClient {
   private async call<T>(
     method: string,
     params: Record<string, unknown>,
+    timeout?: number,
   ): Promise<TelegramGatewayResult<T>> {
     return traceExternalCall(
       `telegram.${method}`,
@@ -95,12 +112,20 @@ export class TelegramGatewayClient {
       async () => {
         try {
           const body = this.test ? { ...params, test: true } : params;
-          const res = await this.client.post<TelegramGatewayResponse<T>>(`/${method}`, body);
+          const res = await this.client.post<TelegramGatewayResponse<T>>(`/${method}`, body, {
+            timeout,
+          });
           if (!res.data.ok || res.data.result === undefined) {
             return { success: false, error: res.data.error || 'Unknown Telegram Gateway error' };
           }
           return { success: true, result: res.data.result };
         } catch (error: any) {
+          if (
+            timeout !== undefined &&
+            (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
+          ) {
+            return { success: false, error: 'OTP timeout error' };
+          }
           const message =
             error?.response?.data?.error || error?.message || 'Unknown Telegram Gateway error';
           return { success: false, error: message };

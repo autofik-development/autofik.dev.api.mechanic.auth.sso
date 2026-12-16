@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
   const mockPost = vi.fn();
@@ -16,6 +16,11 @@ describe('TelegramGatewayClient', () => {
   beforeEach(() => {
     hoisted.mockPost.mockReset();
     hoisted.mockCreate.mockClear();
+    vi.stubEnv('OTP_REQUEST_TIMEOUT_MS', '2500');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('configures axios with a Bearer authorization header', () => {
@@ -47,7 +52,35 @@ describe('TelegramGatewayClient', () => {
     expect(hoisted.mockPost).toHaveBeenCalledWith(
       '/sendVerificationMessage',
       expect.objectContaining({ phone_number: '+15551234567', code_length: 6 }),
+      { timeout: 2500 },
     );
+  });
+
+  it.each([
+    {
+      timeout: undefined,
+      error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
+    },
+    { timeout: '2500.5', error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.' },
+  ])('returns an error for OTP timeout $timeout', async ({ timeout, error }) => {
+    vi.stubEnv('OTP_REQUEST_TIMEOUT_MS', timeout);
+    const client = new TelegramGatewayClient({ apiToken: 'token' });
+
+    await expect(client.sendVerificationMessage({ phone_number: '+15551234567' })).resolves.toEqual(
+      {
+        success: false,
+        error,
+      },
+    );
+    expect(hoisted.mockPost).not.toHaveBeenCalled();
+  });
+
+  it.each(['ECONNABORTED', 'ETIMEDOUT'])('reports OTP timeout for %s', async (code) => {
+    hoisted.mockPost.mockRejectedValue({ code, message: 'timeout of 2500ms exceeded' });
+    const client = new TelegramGatewayClient({ apiToken: 'token' });
+    const result = await client.sendVerificationMessage({ phone_number: '+15551234567' });
+
+    expect(result).toEqual({ success: false, error: 'OTP timeout error' });
   });
 
   it('returns a failure result when the gateway responds with ok=false', async () => {
@@ -107,6 +140,7 @@ describe('TelegramGatewayClient', () => {
       expect(hoisted.mockPost).toHaveBeenCalledWith(
         '/sendVerificationMessage',
         expect.objectContaining({ phone_number: '+15551234567', code_length: 6, test: true }),
+        { timeout: 2500 },
       );
     });
 
@@ -119,6 +153,7 @@ describe('TelegramGatewayClient', () => {
       expect(hoisted.mockPost).toHaveBeenCalledWith(
         '/checkSendAbility',
         expect.objectContaining({ phone_number: '+15551234567', test: true }),
+        { timeout: undefined },
       );
     });
 

@@ -65,10 +65,26 @@ export class PlasgateSmsClient {
     appHash?: string,
     lang: Language = Language.EN,
   ): Promise<SmsGatewayResult<SmsRequestStatus>> {
+    const configuredTimeout = process.env.OTP_REQUEST_TIMEOUT_MS?.trim();
+    if (!configuredTimeout) {
+      return {
+        success: false,
+        error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
+      };
+    }
+
+    const timeout = Number(configuredTimeout);
+    if (!Number.isInteger(timeout)) {
+      return {
+        success: false,
+        error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.',
+      };
+    }
+
     // Plasgate expects phone without leading +
     const to = phone.startsWith('+') ? phone.slice(1) : phone;
     const content = this.buildOtpContent(code, appHash, lang);
-    return this.call<SmsRequestStatus>('/rest/send', { sender: this.sender, to, content });
+    return this.call<SmsRequestStatus>('/rest/send', { sender: this.sender, to, content }, timeout);
   }
 
   // Android SMS Retriever API requires: starts with "<#>", contains the OTP, ends
@@ -99,10 +115,12 @@ export class PlasgateSmsClient {
   private async call<T>(
     endpoint: string,
     body: Record<string, unknown>,
+    timeout?: number,
   ): Promise<SmsGatewayResult<T>> {
     try {
       const res = await this.client.post<T>(endpoint, body, {
         params: { private_key: this.privateKey },
+        timeout,
       });
       // Plasgate answers 203 when X-Secret is rejected. It is a 2xx, so axios resolves it —
       // without this guard a bad secret would be reported as a successful send.
@@ -112,6 +130,12 @@ export class PlasgateSmsClient {
       }
       return { success: true, result: res.data };
     } catch (error: any) {
+      if (
+        timeout !== undefined &&
+        (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
+      ) {
+        return { success: false, error: 'OTP timeout error' };
+      }
       console.error('[Plasgate]', error?.response?.status, JSON.stringify(error?.response?.data));
       const raw =
         error?.response?.data?.message ??
