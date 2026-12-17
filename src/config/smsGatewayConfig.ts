@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { Language } from '../enum';
+import { createOtpSender, OtpGatewayResult, OtpRequestOptions } from './otpCircuitBreaker';
 
 export interface PlasgateSmsConfig {
   privateKey: string;
@@ -10,7 +11,7 @@ export interface PlasgateSmsConfig {
 
 const SMS_RETRIEVER_MAX_BYTES = 250;
 
-export type SmsGatewayResult<T> = { success: true; result: T } | { success: false; error: string };
+export type SmsGatewayResult<T> = OtpGatewayResult<T>;
 
 export interface SmsRequestStatus {
   to: string;
@@ -42,6 +43,9 @@ export class PlasgateSmsClient {
   private client: AxiosInstance;
   private privateKey: string;
   private sender: string;
+  private readonly sendWithBreaker = createOtpSender<SmsRequestStatus>('SMS', (error) =>
+    error.startsWith('to: '),
+  );
 
   constructor(config: PlasgateSmsConfig) {
     this.privateKey = config.privateKey;
@@ -65,26 +69,12 @@ export class PlasgateSmsClient {
     appHash?: string,
     lang: Language = Language.EN,
   ): Promise<SmsGatewayResult<SmsRequestStatus>> {
-    const configuredTimeout = process.env.OTP_REQUEST_TIMEOUT_MS?.trim();
-    if (!configuredTimeout) {
-      return {
-        success: false,
-        error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
-      };
-    }
-
-    const timeout = Number(configuredTimeout);
-    if (!Number.isInteger(timeout)) {
-      return {
-        success: false,
-        error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.',
-      };
-    }
-
     // Plasgate expects phone without leading +
     const to = phone.startsWith('+') ? phone.slice(1) : phone;
     const content = this.buildOtpContent(code, appHash, lang);
-    return this.call<SmsRequestStatus>('/rest/send', { sender: this.sender, to, content }, timeout);
+    return this.sendWithBreaker((options) =>
+      this.call('/rest/send', { sender: this.sender, to, content }, options),
+    );
   }
 
   // Android SMS Retriever API requires: starts with "<#>", contains the OTP, ends
@@ -115,12 +105,12 @@ export class PlasgateSmsClient {
   private async call<T>(
     endpoint: string,
     body: Record<string, unknown>,
-    timeout?: number,
+    options?: OtpRequestOptions,
   ): Promise<SmsGatewayResult<T>> {
     try {
       const res = await this.client.post<T>(endpoint, body, {
         params: { private_key: this.privateKey },
-        timeout,
+        ...options,
       });
       // Plasgate answers 203 when X-Secret is rejected. It is a 2xx, so axios resolves it —
       // without this guard a bad secret would be reported as a successful send.
@@ -131,8 +121,8 @@ export class PlasgateSmsClient {
       return { success: true, result: res.data };
     } catch (error: any) {
       if (
-        timeout !== undefined &&
-        (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
+        options &&
+        (options.signal.aborted || error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
       ) {
         return { success: false, error: 'OTP timeout error' };
       }

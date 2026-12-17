@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { traceExternalCall } from '../utils/telemetryUtiles';
+import { createOtpSender, OtpGatewayResult, OtpRequestOptions } from './otpCircuitBreaker';
 
 export interface TelegramGatewayConfig {
   apiToken: string;
@@ -29,8 +30,7 @@ export interface TelegramGatewayRequestStatus {
   payload?: string;
 }
 
-export type TelegramGatewayResult<T> =
-  { success: true; result: T } | { success: false; error: string };
+export type TelegramGatewayResult<T> = OtpGatewayResult<T>;
 
 interface TelegramGatewayResponse<T> {
   ok: boolean;
@@ -43,6 +43,9 @@ const DEFAULT_BASE_URL = 'https://gatewayapi.telegram.org';
 export class TelegramGatewayClient {
   private client: AxiosInstance;
   private test: boolean;
+  private readonly sendOtp = createOtpSender<TelegramGatewayRequestStatus>('Telegram', (error) =>
+    /PHONE_NUMBER_(NOT_AVAILABLE|INVALID)|FLOOD_WAIT_\d+/.test(error),
+  );
 
   constructor(config: TelegramGatewayConfig) {
     this.test = config.test ?? false;
@@ -65,23 +68,7 @@ export class TelegramGatewayClient {
     payload?: string;
     ttl?: number;
   }): Promise<TelegramGatewayResult<TelegramGatewayRequestStatus>> {
-    const configuredTimeout = process.env.OTP_REQUEST_TIMEOUT_MS?.trim();
-    if (!configuredTimeout) {
-      return {
-        success: false,
-        error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
-      };
-    }
-
-    const timeout = Number(configuredTimeout);
-    if (!Number.isInteger(timeout)) {
-      return {
-        success: false,
-        error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.',
-      };
-    }
-
-    return this.call('sendVerificationMessage', params, timeout);
+    return this.sendOtp((options) => this.call('sendVerificationMessage', params, options));
   }
 
   async checkSendAbility(
@@ -104,7 +91,7 @@ export class TelegramGatewayClient {
   private async call<T>(
     method: string,
     params: Record<string, unknown>,
-    timeout?: number,
+    options?: OtpRequestOptions,
   ): Promise<TelegramGatewayResult<T>> {
     return traceExternalCall(
       `telegram.${method}`,
@@ -112,17 +99,21 @@ export class TelegramGatewayClient {
       async () => {
         try {
           const body = this.test ? { ...params, test: true } : params;
-          const res = await this.client.post<TelegramGatewayResponse<T>>(`/${method}`, body, {
-            timeout,
-          });
+          const res = await this.client.post<TelegramGatewayResponse<T>>(
+            `/${method}`,
+            body,
+            options,
+          );
           if (!res.data.ok || res.data.result === undefined) {
             return { success: false, error: res.data.error || 'Unknown Telegram Gateway error' };
           }
           return { success: true, result: res.data.result };
         } catch (error: any) {
           if (
-            timeout !== undefined &&
-            (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
+            options &&
+            (options.signal.aborted ||
+              error?.code === 'ECONNABORTED' ||
+              error?.code === 'ETIMEDOUT')
           ) {
             return { success: false, error: 'OTP timeout error' };
           }

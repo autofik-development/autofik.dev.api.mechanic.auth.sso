@@ -48,19 +48,13 @@ describe('PlasgateSmsClient', () => {
   });
 
   describe('sendOtp', () => {
-    it.each([
-      { timeout: '', error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.' },
-      {
-        timeout: 'five seconds',
-        error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.',
-      },
-    ])('returns an error for OTP timeout $timeout', async ({ timeout, error }) => {
+    it.each(['five seconds', '-1'])('returns an error for OTP timeout %s', async (timeout) => {
       vi.stubEnv('OTP_REQUEST_TIMEOUT_MS', timeout);
       const client = new PlasgateSmsClient({ privateKey: 'pk', secretKey: 'sk' });
 
       await expect(client.sendOtp('+85512345678', '123456')).resolves.toEqual({
         success: false,
-        error,
+        error: 'OTP_REQUEST_TIMEOUT_MS must be a positive integer in milliseconds.',
       });
       expect(hoisted.mockPost).not.toHaveBeenCalled();
     });
@@ -74,7 +68,7 @@ describe('PlasgateSmsClient', () => {
       expect(hoisted.mockPost).toHaveBeenCalledWith(
         '/rest/send',
         expect.objectContaining({ to: '85512345678' }),
-        { params: { private_key: 'pk' }, timeout: 2500 },
+        { params: { private_key: 'pk' }, timeout: 2500, signal: expect.any(AbortSignal) },
       );
     });
 

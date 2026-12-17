@@ -52,24 +52,18 @@ describe('TelegramGatewayClient', () => {
     expect(hoisted.mockPost).toHaveBeenCalledWith(
       '/sendVerificationMessage',
       expect.objectContaining({ phone_number: '+15551234567', code_length: 6 }),
-      { timeout: 2500 },
+      { timeout: 2500, signal: expect.any(AbortSignal) },
     );
   });
 
-  it.each([
-    {
-      timeout: undefined,
-      error: 'OTP timeout is missing. Please set OTP_REQUEST_TIMEOUT_MS first.',
-    },
-    { timeout: '2500.5', error: 'OTP_REQUEST_TIMEOUT_MS must be an integer in milliseconds.' },
-  ])('returns an error for OTP timeout $timeout', async ({ timeout, error }) => {
+  it.each(['2500.5', '0'])('returns an error for OTP timeout %s', async (timeout) => {
     vi.stubEnv('OTP_REQUEST_TIMEOUT_MS', timeout);
     const client = new TelegramGatewayClient({ apiToken: 'token' });
 
     await expect(client.sendVerificationMessage({ phone_number: '+15551234567' })).resolves.toEqual(
       {
         success: false,
-        error,
+        error: 'OTP_REQUEST_TIMEOUT_MS must be a positive integer in milliseconds.',
       },
     );
     expect(hoisted.mockPost).not.toHaveBeenCalled();
@@ -140,7 +134,7 @@ describe('TelegramGatewayClient', () => {
       expect(hoisted.mockPost).toHaveBeenCalledWith(
         '/sendVerificationMessage',
         expect.objectContaining({ phone_number: '+15551234567', code_length: 6, test: true }),
-        { timeout: 2500 },
+        { timeout: 2500, signal: expect.any(AbortSignal) },
       );
     });
 
@@ -153,7 +147,7 @@ describe('TelegramGatewayClient', () => {
       expect(hoisted.mockPost).toHaveBeenCalledWith(
         '/checkSendAbility',
         expect.objectContaining({ phone_number: '+15551234567', test: true }),
-        { timeout: undefined },
+        undefined,
       );
     });
 
