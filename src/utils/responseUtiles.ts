@@ -45,6 +45,23 @@ function resolveLang(res: Response): Language {
   return (res.locals?.lang as Language | undefined) ?? Language.EN;
 }
 
+// What requestLogger reads back once the response is sent: the code it
+// carried, and whether ApiResponse.error has logged it already.
+export interface ResponseLogInfo {
+  code?: string;
+  logged?: boolean;
+}
+
+const LOG_INFO = 'responseLogInfo';
+
+function noteForLog(res: Response, info: ResponseLogInfo): void {
+  if (res.locals) res.locals[LOG_INFO] = info;
+}
+
+export function responseLogInfo(res: Response): ResponseLogInfo {
+  return (res.locals?.[LOG_INFO] as ResponseLogInfo | undefined) ?? {};
+}
+
 export class ApiResponse {
   static success<T>(
     res: Response,
@@ -71,6 +88,7 @@ export class ApiResponse {
     state?: string,
     data?: Record<string, unknown>,
   ): void {
+    noteForLog(res, { code });
     res.status(statusCode).json({
       status: 'failure',
       message: translateMessage(message, resolveLang(res)),
@@ -98,6 +116,7 @@ export class ApiResponse {
       ...(state ? { state } : {}),
       ...traceLogFields(),
     });
+    noteForLog(res, { code, logged: true });
     res.status(statusCode).json({
       status: 'error',
       message: translateMessage(message, resolveLang(res)),

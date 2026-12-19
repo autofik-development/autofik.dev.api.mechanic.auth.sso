@@ -10,9 +10,15 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { webhookRouter, mechanicRouter, mechanicVerifyTokenRouter } from './routers';
-import { AppDataSource, getRedisClient } from './config';
+import {
+  AppDataSource,
+  getRedisClient,
+  getAuthentikLinkState,
+  startAuthentikHeartbeat,
+} from './config';
 import { ApiResponse, warmAuthentikJwks } from './utils';
 import { languageMiddleware } from './middleware/languageMiddleware';
+import { requestLogger, notFoundHandler, errorHandler } from './middleware/errorMiddleware';
 import { setupSwagger } from './swaggerApiDoc/swagger';
 dotenv.config({
   path: process.env.NODE_ENV === 'production' ? '/vault/secrets/config.env' : '.env',
@@ -60,6 +66,7 @@ export function createApp(): Express {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(languageMiddleware);
+  app.use(requestLogger);
 
   // Swagger only in development
   if (process.env.NODE_ENV === 'development') {
@@ -72,13 +79,20 @@ export function createApp(): Express {
   app.get('/health', async (req, res) => {
     const database = AppDataSource.isInitialized ? 'connected' : 'disconnected';
     const redisHealth = await checkRedisHealth();
+    // From the background heartbeat, so this probe never waits on Authentik.
+    const authentik = getAuthentikLinkState();
 
+    // Authentik is reported but does not make this probe fail: token checks
+    // run on cached signing keys and keep working while Authentik is down, so
+    // pulling every pod out of rotation for it would turn a login outage into
+    // a full outage.
     const isHealthy = database === 'connected' && redisHealth.status === 'connected';
 
     const healthData: Record<string, unknown> = {
       status: isHealthy ? 'ok' : 'degraded',
       database,
       redis: redisHealth.status,
+      authentik: authentik.status,
     };
 
     if (redisHealth.latencyMs !== undefined) {
@@ -87,6 +101,14 @@ export function createApp(): Express {
 
     if (redisHealth.error) {
       healthData.redisError = redisHealth.error;
+    }
+
+    if (authentik.latencyMs !== undefined) {
+      healthData.authentikLatencyMs = authentik.latencyMs;
+    }
+
+    if (authentik.error) {
+      healthData.authentikError = authentik.error;
     }
 
     healthData.timestamp = new Date().toISOString();
@@ -98,9 +120,16 @@ export function createApp(): Express {
         database,
         redis: redisHealth.status,
         redisError: redisHealth.error,
+        authentik: authentik.status,
       });
     }
   });
+
+  // Must stay last: unknown routes get the JSON envelope instead of Express's
+  // HTML 404, and anything thrown outside a controller's own try/catch gets a
+  // generic 500 instead of a stack trace.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
@@ -144,6 +173,10 @@ async function startServer() {
 
     // Preload Authentik signing keys so early requests do not wait on them.
     void warmAuthentikJwks();
+    // The first heartbeat opens the pooled Authentik connection; later beats
+    // keep it open for as long as the process runs. If Authentik is down the
+    // server keeps running and the heartbeat keeps retrying.
+    void startAuthentikHeartbeat();
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);

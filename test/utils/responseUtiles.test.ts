@@ -9,7 +9,7 @@ vi.mock('../../src/utils/telemetryUtiles', () => ({
   traceLogFields: hoisted.mockTraceLogFields,
 }));
 
-import { ApiResponse } from '../../src/utils/responseUtiles';
+import { ApiResponse, responseLogInfo } from '../../src/utils/responseUtiles';
 import { Language } from '../../src/enum';
 
 function makeRes(lang?: Language) {
@@ -296,5 +296,38 @@ describe('ApiResponse', () => {
         expect.objectContaining({ status: 'failure', code: 'USER_NOT_FOUND' }),
       );
     });
+  });
+});
+
+describe('responseLogInfo', () => {
+  let errSpy: MockInstance;
+  beforeEach(() => {
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => errSpy.mockRestore());
+
+  it('is empty until an error response is sent', () => {
+    const { res } = makeRes();
+    ApiResponse.success(res, {});
+    expect(responseLogInfo(res)).toEqual({});
+  });
+
+  it('records the code of a failure, not yet logged', () => {
+    const { res } = makeRes();
+    ApiResponse.failure(res, 'm', 'AUTHENTIK_CONNECTION_ERROR', 503);
+    expect(responseLogInfo(res)).toEqual({ code: 'AUTHENTIK_CONNECTION_ERROR' });
+  });
+
+  it('records the code of an error, and that it was logged', () => {
+    const { res } = makeRes();
+    ApiResponse.error(res, 'm', 'INTERNAL_SERVER_ERROR', 500);
+    expect(responseLogInfo(res)).toEqual({ code: 'INTERNAL_SERVER_ERROR', logged: true });
+  });
+
+  it('copes with a response that has no locals', () => {
+    const json = vi.fn();
+    const res = { status: vi.fn(() => ({ json })) } as unknown as Response;
+    ApiResponse.failure(res, 'm', 'INVALID_TOKEN', 401);
+    expect(responseLogInfo(res)).toEqual({});
   });
 });

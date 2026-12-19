@@ -2,6 +2,10 @@ import crypto from 'crypto';
 import axios, { AxiosInstance } from 'axios';
 import qs from 'qs';
 import { Span, SpanStatusCode, trace } from '@opentelemetry/api';
+// Every request to Authentik goes through these pooled connections, which the
+// heartbeat keeps open, so calls reuse a warm connection instead of
+// re-handshaking.
+import { authentikHttpAgent, authentikHttpsAgent } from './authentikConnection';
 
 const authentikTracer = trace.getTracer('autofik-sso-external-calls');
 
@@ -80,6 +84,8 @@ export class AuthentikClient {
     this.client = axios.create({
       baseURL: config.baseUrl.replace(/\/$/, ''),
       timeout: 120000,
+      httpAgent: authentikHttpAgent,
+      httpsAgent: authentikHttpsAgent,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -934,6 +940,10 @@ export class AuthentikClient {
         maxRedirects: 0,
         validateStatus: () => true,
         headers,
+        // Cookies are tracked per flow above, never by the agent, so sharing
+        // the pooled connection with other calls is safe.
+        httpAgent: authentikHttpAgent,
+        httpsAgent: authentikHttpsAgent,
       });
       parseCookieHeaders(resp.headers['set-cookie']);
       return resp;

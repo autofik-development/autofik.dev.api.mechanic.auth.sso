@@ -49,6 +49,7 @@ import {
   AuthentikConfig,
   authentikEndpointTemplate,
 } from '../../src/config/authentikConfigs';
+import { authentikHttpAgent, authentikHttpsAgent } from '../../src/config/authentikConnection';
 
 const baseConfig: AuthentikConfig = {
   baseUrl: 'https://authentik.example.com/',
@@ -83,6 +84,8 @@ describe('AuthentikClient', () => {
           baseURL: 'https://authentik.example.com',
           timeout: 120000,
           headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+          httpAgent: authentikHttpAgent,
+          httpsAgent: authentikHttpsAgent,
         }),
       );
       expect(hoisted.mockInterceptorUse).toHaveBeenCalledWith(
@@ -1292,6 +1295,24 @@ describe('AuthentikClient', () => {
 
       expect(result.code).toBe('abc123');
       expect(result.codeVerifier).toEqual(expect.any(String));
+    });
+
+    it('sends the flow over the shared pooled connection the heartbeat keeps open', async () => {
+      mockRecoveryLink(recoveryLink);
+      hoisted.mockAxiosCallable.mockResolvedValueOnce({
+        status: 302,
+        headers: { location: `${baseConfig.redirectUri}?code=abc123` },
+        data: undefined,
+      });
+
+      await new AuthentikClient(baseConfig).getAuthCodeViaRecovery('pk1', 'state-1');
+
+      expect(hoisted.mockAxiosCallable).toHaveBeenCalledWith(
+        expect.objectContaining({
+          httpAgent: authentikHttpAgent,
+          httpsAgent: authentikHttpsAgent,
+        }),
+      );
     });
 
     it('ignores Set-Cookie entries that carry no usable name=value pair', async () => {

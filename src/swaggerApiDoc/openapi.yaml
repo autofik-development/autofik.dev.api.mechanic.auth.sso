@@ -52,6 +52,11 @@ paths:
     get:
       tags: [Health]
       summary: Check service health
+      description: >
+        Returns 503 when the database or Redis is unreachable. Also reports the
+        live link to Authentik (`authentik`: connecting, connected or
+        disconnected, plus `authentikLatencyMs` or `authentikError`) from a
+        background heartbeat; Authentik being down does not turn this into a 503.
       responses:
         '200': { description: Service is healthy }
         '503': { description: Service is degraded }
