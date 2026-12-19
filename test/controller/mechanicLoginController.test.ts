@@ -58,8 +58,8 @@ vi.mock('../../src/utils', () => ({
     success: vi.fn((res: Response, data: unknown, _msg: string, code: string) =>
       res.status(200).json({ status: 'success', code, data }),
     ),
-    failure: vi.fn((res: Response, message: string, code: string, status: number) =>
-      res.status(status).json({ status: 'failure', message, code }),
+    failure: vi.fn((res: Response, message: string, code: string, status: number, state?: string) =>
+      res.status(status).json({ status: 'failure', message, code, state }),
     ),
     error: vi.fn((res: Response, message: string, code: string, status: number) =>
       res.status(status).json({ status: 'error', message, code }),
@@ -87,6 +87,38 @@ function makeRes() {
     clearCookie,
   };
 }
+
+describe('OTP timeout responses', () => {
+  it.each([
+    {
+      method: 'requestTelegramOtp',
+      request: hoisted.mockRequestOtp,
+      state: 'mechanic_otp_request_telegram',
+    },
+    {
+      method: 'requestSmsOtp',
+      request: hoisted.mockRequestSmsOtp,
+      state: 'mechanic_otp_request_sms',
+    },
+    { method: 'resendOtp', request: hoisted.mockResendOtp, state: 'mechanic_otp_resend' },
+  ] as const)('returns 502 for an SMS timeout in $method', async ({ method, request, state }) => {
+    const { AuthError } = await import('../../src/utils');
+    request.mockRejectedValueOnce(new AuthError('SMS_GATEWAY_ERROR', 502, 'OTP timeout error'));
+    const controller = new MechanicLoginController();
+    const req = { body: { phone: '+855123456789' } } as Request;
+    const { res, status, json } = makeRes();
+
+    await controller[method](req, res);
+
+    expect(status).toHaveBeenCalledWith(502);
+    expect(json).toHaveBeenCalledWith({
+      status: 'failure',
+      code: 'SMS_GATEWAY_ERROR',
+      message: 'OTP timeout error',
+      state,
+    });
+  });
+});
 
 describe('MechanicLoginController', () => {
   beforeEach(() => vi.clearAllMocks());

@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { Language } from '../enum';
+import { createOtpSender, OtpGatewayResult, OtpRequestOptions } from './otpCircuitBreaker';
 
 export interface PlasgateSmsConfig {
   privateKey: string;
@@ -10,7 +11,7 @@ export interface PlasgateSmsConfig {
 
 const SMS_RETRIEVER_MAX_BYTES = 250;
 
-export type SmsGatewayResult<T> = { success: true; result: T } | { success: false; error: string };
+export type SmsGatewayResult<T> = OtpGatewayResult<T>;
 
 export interface SmsRequestStatus {
   to: string;
@@ -42,6 +43,9 @@ export class PlasgateSmsClient {
   private client: AxiosInstance;
   private privateKey: string;
   private sender: string;
+  private readonly sendWithBreaker = createOtpSender<SmsRequestStatus>('SMS', (error) =>
+    error.startsWith('to: '),
+  );
 
   constructor(config: PlasgateSmsConfig) {
     this.privateKey = config.privateKey;
@@ -68,7 +72,9 @@ export class PlasgateSmsClient {
     // Plasgate expects phone without leading +
     const to = phone.startsWith('+') ? phone.slice(1) : phone;
     const content = this.buildOtpContent(code, appHash, lang);
-    return this.call<SmsRequestStatus>('/rest/send', { sender: this.sender, to, content });
+    return this.sendWithBreaker((options) =>
+      this.call('/rest/send', { sender: this.sender, to, content }, options),
+    );
   }
 
   // Android SMS Retriever API requires: starts with "<#>", contains the OTP, ends
@@ -99,10 +105,12 @@ export class PlasgateSmsClient {
   private async call<T>(
     endpoint: string,
     body: Record<string, unknown>,
+    options?: OtpRequestOptions,
   ): Promise<SmsGatewayResult<T>> {
     try {
       const res = await this.client.post<T>(endpoint, body, {
         params: { private_key: this.privateKey },
+        ...options,
       });
       // Plasgate answers 203 when X-Secret is rejected. It is a 2xx, so axios resolves it —
       // without this guard a bad secret would be reported as a successful send.
@@ -112,6 +120,12 @@ export class PlasgateSmsClient {
       }
       return { success: true, result: res.data };
     } catch (error: any) {
+      if (
+        options &&
+        (options.signal.aborted || error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT')
+      ) {
+        return { success: false, error: 'OTP timeout error' };
+      }
       console.error('[Plasgate]', error?.response?.status, JSON.stringify(error?.response?.data));
       const raw =
         error?.response?.data?.message ??
