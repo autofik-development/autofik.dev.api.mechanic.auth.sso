@@ -5,7 +5,7 @@
   "scripts": {
     "start": "ts-node src/app.ts",
     "dev": "ts-node src/app.ts",
-    "build": "tsc && node -e \"const fs=require('fs'); const path='dist/swaggerApiDoc'; fs.mkdirSync(path,{recursive:true}); fs.copyFileSync('src/swaggerApiDoc/openapi.yaml',path+'/openapi.yaml')\"",
+    "build": "tsc",
     "lint": "eslint \"src/**/*.{js,ts}\" --max-warnings 0",
     "lint:fix": "eslint \"src/**/*.{js,ts}\" --fix",
     "format": "prettier --write \"src/**/*.{js,ts,json,md}\"",
@@ -67,10 +67,8 @@
     "opossum": "^10.0.0",
     "pg": "^8.11.3",
     "reflect-metadata": "^0.2.1",
-    "swagger-ui-express": "^5.0.1",
     "tough-cookie": "^6.1.0",
-    "typeorm": "^1.0.0",
-    "yamljs": "^0.3.0"
+    "typeorm": "^1.0.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -82,9 +80,7 @@
     "@types/pg": "^8.10.9",
     "@types/qs": "^6.15.1",
     "@types/supertest": "^7.2.1",
-    "@types/swagger-ui-express": "^4.1.8",
     "@types/tough-cookie": "^4.0.5",
-    "@types/yamljs": "^0.2.34",
     "@typescript-eslint/eslint-plugin": "^8.59.4",
     "@typescript-eslint/parser": "^8.59.4",
     "@vitest/coverage-v8": "^5.0.5",

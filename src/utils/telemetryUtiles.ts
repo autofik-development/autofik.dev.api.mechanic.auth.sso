@@ -162,10 +162,8 @@ export class QueryRedactionSpanProcessor implements SpanProcessor {
   }
 }
 
-// Endpoints excluded from tracking — health checks and swagger docs (its UI
-// assets live under /api-docs/* too) would otherwise flood every trace
-// backend with noise.
-export const UNTRACKED_ENDPOINTS = ['/health', '/api-docs'];
+// Exclude frequent health checks from traces.
+export const UNTRACKED_ENDPOINTS = ['/health'];
 
 // Config map for getNodeAutoInstrumentations() in src/tracing.ts, pulled out
 // here (plain data/functions, no @opentelemetry/auto-instrumentations-node
@@ -174,8 +172,7 @@ export const UNTRACKED_ENDPOINTS = ['/health', '/api-docs'];
 // disabled entirely — one span per socket/lookup/query/command with no
 // per-span way to quiet just the noisy ones — and Express's per-middleware
 // and per-request-handler layers are dropped, keeping only the route-match
-// span. http keeps ignoreIncomingRequestHook so health checks and the
-// swagger UI's own asset requests don't show up either.
+// span. The HTTP hook skips health checks.
 export function buildAutoInstrumentationConfig(): Record<string, Record<string, unknown>> {
   return {
     '@opentelemetry/instrumentation-http': {
