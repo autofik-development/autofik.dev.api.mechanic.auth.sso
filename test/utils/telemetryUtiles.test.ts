@@ -211,13 +211,13 @@ describe('buildAutoInstrumentationConfig', () => {
     };
 
     expect(httpConfig.ignoreIncomingRequestHook({ url: '/health' })).toBe(true);
-    expect(httpConfig.ignoreIncomingRequestHook({ url: '/api-docs/index.html' })).toBe(true);
+    expect(httpConfig.ignoreIncomingRequestHook({ url: '/health?probe=ready' })).toBe(true);
     expect(httpConfig.ignoreIncomingRequestHook({ url: '/api/mechanic/verify-profile' })).toBe(false);
     expect(httpConfig.ignoreIncomingRequestHook({ url: undefined })).toBe(false);
   });
 
   it('UNTRACKED_ENDPOINTS matches what the http hook actually ignores', () => {
-    expect(UNTRACKED_ENDPOINTS).toEqual(['/health', '/api-docs']);
+    expect(UNTRACKED_ENDPOINTS).toEqual(['/health']);
   });
 });
 

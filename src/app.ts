@@ -19,7 +19,7 @@ import {
 import { ApiResponse, warmAuthentikJwks } from './utils';
 import { languageMiddleware } from './middleware/languageMiddleware';
 import { requestLogger, notFoundHandler, errorHandler } from './middleware/errorMiddleware';
-import { setupSwagger } from './swaggerApiDoc/swagger';
+
 dotenv.config({
   path: process.env.NODE_ENV === 'production' ? '/vault/secrets/config.env' : '.env',
 });
@@ -67,11 +67,6 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: true }));
   app.use(languageMiddleware);
   app.use(requestLogger);
-
-  // Swagger only in development
-  if (process.env.NODE_ENV === 'development') {
-    setupSwagger(app);
-  }
 
   app.use('/api/mechanic', mechanicRouter, mechanicVerifyTokenRouter);
   app.use('/webhook', webhookRouter);

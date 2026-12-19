@@ -6,8 +6,7 @@ import { getRedisClient } from '../config';
 // the OTP and profile timestamps elsewhere in the API.
 const LOCAL_TZ_OFFSET_MS = 7 * 60 * 60 * 1000;
 
-// Wire format for token/session expiry timestamps ("YYYY-MM-DD HH:mm:ss" in
-// UTC+7, no suffix) — documented in openapi.yaml; change both together.
+// Token and session expiry timestamps use "YYYY-MM-DD HH:mm:ss" in UTC+7 without a suffix.
 export function formatLocalTimestamp(date: Date): string {
   return new Date(date.getTime() + LOCAL_TZ_OFFSET_MS).toISOString().replace('T', ' ').slice(0, 19);
 }

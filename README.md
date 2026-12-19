@@ -84,8 +84,6 @@ logout and token rotation take effect immediately.
 - `PUT /api/mechanic/skill-service`, `/location`, and `/verify-document`
 - `GET /health`
 
-Interactive API documentation is served at `/api-docs` in development.
-
 ## Account deletion
 
 `POST /api/mechanic/account/delete` takes `{ "reason": "..." }` (required, up to
