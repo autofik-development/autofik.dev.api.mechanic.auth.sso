@@ -1,5 +1,6 @@
 export * from './postgresqlConfigs';
 export * from './authentikConfigs';
+export * from './authentikConnection';
 export * from './telegramGatewayConfig';
 export * from './telegramBotConfig';
 export * from './smsGatewayConfig';

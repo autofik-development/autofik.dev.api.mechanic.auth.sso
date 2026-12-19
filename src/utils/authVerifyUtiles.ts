@@ -85,6 +85,51 @@ export async function verifyAuthentikJwt(
   return payload as Record<string, unknown>;
 }
 
+const defaultIssuer = () => `${baseUrl}/application/o/${slug}/`;
+
+// For a token rejected on one of its claims, says what the token carried and
+// what was expected. jose's message alone ("unexpected "iss" claim value")
+// cannot tell a token from another Authentik application or hostname apart
+// from a misconfigured AUTHENTIK_URL / AUTHENTIK_MECHANIC_FREELAND_APP_SLUG.
+// Only iss, aud and exp are reported: never sub or preferred_username, which
+// identify the mechanic. Undefined for any other failure (bad signature,
+// Authentik unreachable). Assumes the default issuer and audience, as the
+// auth middleware uses.
+export function describeJwtClaimFailure(err: unknown): Record<string, unknown> | undefined {
+  if (
+    !(err instanceof joseErrors.JWTClaimValidationFailed) &&
+    !(err instanceof joseErrors.JWTExpired)
+  ) {
+    return undefined;
+  }
+  const { claim, payload } = err;
+  switch (claim) {
+    case 'iss':
+      return { claim, got: payload.iss, expected: defaultIssuer() };
+    case 'aud':
+      return {
+        claim,
+        got: payload.aud,
+        expected: process.env.AUTHENTIK_MECHANIC_FREELAND_CLIENT_ID,
+      };
+    case 'exp': {
+      if (typeof payload.exp !== 'number') return { claim };
+      // rejectedAt is when the caller sent the expired token, so the line says
+      // both when the token died and when it was still used, in one format:
+      // expiredAt + expiredSecondsAgo = rejectedAt.
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      return {
+        claim,
+        expiredAt: new Date(payload.exp * 1000).toISOString(),
+        rejectedAt: new Date(nowSeconds * 1000).toISOString(),
+        expiredSecondsAgo: nowSeconds - payload.exp,
+      };
+    }
+    default:
+      return { claim };
+  }
+}
+
 const BACKCHANNEL_LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 // Spec (OIDC Back-Channel Logout 1.0) says receivers SHOULD reject stale
 // logout tokens; this is the replay window we accept.

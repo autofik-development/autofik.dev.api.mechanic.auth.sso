@@ -29,12 +29,15 @@ const hoisted = vi.hoisted(() => {
     // Default: no Redis binding — JWTs take the legacy preferred_username path,
     // matching the pre-binding behavior of the older tests.
     mockResolveAccessTokenSession: vi.fn(async (): Promise<string | null> => null),
+    // No active span by default, as outside a traced request.
+    mockTraceLogFields: vi.fn((): { trace_id?: string; span_id?: string } => ({})),
   };
 });
 
 vi.mock('../../src/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/utils')>()),
   resolveAccessTokenSession: hoisted.mockResolveAccessTokenSession,
+  traceLogFields: hoisted.mockTraceLogFields,
 }));
 
 vi.mock('../../src/config/postgresqlConfigs', () => ({
@@ -67,6 +70,7 @@ import {
   requireAuthForVerifyToken,
   requireMicroserviceAdminToken,
   requireServiceCode,
+  formatDuration,
 } from '../../src/middleware/mechanicMiddleware';
 import { TokenStatus } from '../../src/enum';
 
@@ -712,5 +716,269 @@ describe('requireMicroserviceAdminToken', () => {
     expect(next).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith(500);
     expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'CONFIG_ERROR' }));
+  });
+});
+
+// ── Rejection reasons ────────────────────────────────────────────────────────
+// Every refusal notes on the request which check refused it, for the
+// request's log line: most of them log nothing else, so a bare "401" could not
+// tell a missing header from a revoked token or a dead session.
+
+describe.each([
+  ['requireAuthForSetup', requireAuthForSetup],
+  ['requireAuth', requireAuth],
+  ['requireAuthForVerifyToken', requireAuthForVerifyToken],
+])('%s notes why it refused the request', (name, middleware) => {
+  const MECHANIC = { id: 'mechanic-1', phoneNumber: '+15559876543', role: 'mechanic' };
+  const NOW = Math.floor(Date.now() / 1000);
+
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hoisted.mockGetSigningKey.mockResolvedValue({ getPublicKey: () => JWKS_TEST_SECRET });
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  async function refusal(authHeader?: string) {
+    const { req, res, next, status } = makeReqRes(authHeader);
+    await middleware(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    return {
+      status: (status.mock.calls[0] as unknown[] | undefined)?.[0],
+      reason: req.authRejectReason,
+    };
+  }
+
+  const sign = (claims: Record<string, unknown>, audience = AUDIENCE) =>
+    jwt.sign(claims, JWKS_TEST_SECRET, { algorithm: 'HS256', issuer: ISSUER, audience });
+
+  it('missing_bearer_token when there is no Authorization header', async () => {
+    expect(await refusal()).toEqual({ status: 401, reason: 'missing_bearer_token' });
+  });
+
+  it('session_not_found when a session UUID names no live session', async () => {
+    hoisted.mockTokenRepoFindOne.mockResolvedValueOnce(null);
+    expect(await refusal(`Bearer ${UUID_SESSION}`)).toEqual({
+      status: 401,
+      reason: 'session_not_found',
+    });
+  });
+
+  it('session_lookup_failed, still a 401, when the session UUID lookup throws', async () => {
+    hoisted.mockTokenRepoFindOne.mockRejectedValueOnce(new Error('db down'));
+    expect(await refusal(`Bearer ${UUID_SESSION}`)).toEqual({
+      status: 401,
+      reason: 'session_lookup_failed',
+    });
+    expect(errorSpy).toHaveBeenCalledWith(`[${name}] session lookup failed:`, 'db down', {});
+  });
+
+  it('jwt_expired for an expired access token', async () => {
+    const expired = sign({ preferred_username: '15559876543', iat: NOW - 7200, exp: NOW - 3600 });
+    expect(await refusal(`Bearer ${expired}`)).toEqual({ status: 401, reason: 'jwt_expired' });
+  });
+
+  it('jwt_claim_invalid for a token minted for another client', async () => {
+    const foreign = sign({ preferred_username: '15559876543' }, 'another-client');
+    expect(await refusal(`Bearer ${foreign}`)).toEqual({
+      status: 401,
+      reason: 'jwt_claim_invalid',
+    });
+  });
+
+  it('jwt_invalid for a bad signature', async () => {
+    hoisted.mockGetSigningKey.mockResolvedValue({ getPublicKey: () => 'wrong-secret' });
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({ status: 401, reason: 'jwt_invalid' });
+  });
+
+  it("auth_keys_unavailable, with a 503, when Authentik's keys cannot be fetched", async () => {
+    hoisted.mockGetSigningKey.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({
+      status: 503,
+      reason: 'auth_keys_unavailable',
+    });
+  });
+
+  it('token_revoked when Redis marks the token revoked', async () => {
+    hoisted.mockResolveAccessTokenSession.mockResolvedValueOnce('revoked');
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({ status: 401, reason: 'token_revoked' });
+  });
+
+  it('bound_session_not_found when the bound session is gone', async () => {
+    hoisted.mockResolveAccessTokenSession.mockResolvedValueOnce('bound-session-1');
+    hoisted.mockTokenRepoFindOne.mockResolvedValueOnce(null);
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({
+      status: 401,
+      reason: 'bound_session_not_found',
+    });
+  });
+
+  it('session_lookup_failed, still a 401, when Redis cannot answer', async () => {
+    hoisted.mockResolveAccessTokenSession.mockRejectedValueOnce(new Error('redis timeout'));
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({
+      status: 401,
+      reason: 'session_lookup_failed',
+    });
+    // Not mislabelled as a JWT failure any more.
+    expect(errorSpy).not.toHaveBeenCalledWith(
+      `[${name}] JWT verification failed:`,
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('no_username_claim for an unbound token without preferred_username', async () => {
+    expect(await refusal(`Bearer ${NO_CLAIM_JWT}`)).toEqual({
+      status: 401,
+      reason: 'no_username_claim',
+    });
+  });
+
+  it('legacy_mechanic_not_found when no mechanic has the claimed phone number', async () => {
+    hoisted.mockMechanicRepoFindOne.mockResolvedValueOnce(null);
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({
+      status: 401,
+      reason: 'legacy_mechanic_not_found',
+    });
+  });
+
+  it('legacy_session_not_found when the mechanic has no live session', async () => {
+    hoisted.mockMechanicRepoFindOne.mockResolvedValueOnce(MECHANIC);
+    hoisted.mockTokenRepoFindOne.mockResolvedValueOnce(null);
+    expect(await refusal(`Bearer ${FAKE_JWT}`)).toEqual({
+      status: 401,
+      reason: 'legacy_session_not_found',
+    });
+  });
+
+  it('leaves no reason on a request it lets through', async () => {
+    hoisted.mockResolveAccessTokenSession.mockResolvedValueOnce('bound-session-1');
+    hoisted.mockTokenRepoFindOne.mockResolvedValueOnce({
+      id: 'bound-session-1',
+      deviceId: 'device-1',
+      status: TokenStatus.SUCCESS,
+      mechanic: MECHANIC,
+    });
+    const { req, res, next } = makeReqRes(`Bearer ${FAKE_JWT}`);
+    await middleware(req, res, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.authRejectReason).toBeUndefined();
+  });
+
+  it('names the reason on the JWT failure line itself', async () => {
+    const foreign = sign({ preferred_username: '15559876543' }, 'another-client');
+    const cases: Array<[string, () => void, string]> = [
+      [foreign, () => {}, 'jwt_claim_invalid'],
+      [
+        FAKE_JWT,
+        () =>
+          hoisted.mockGetSigningKey.mockResolvedValueOnce({ getPublicKey: () => 'wrong-secret' }),
+        'jwt_invalid',
+      ],
+      [
+        FAKE_JWT,
+        () => hoisted.mockGetSigningKey.mockRejectedValueOnce(new Error('connect ECONNREFUSED')),
+        'auth_keys_unavailable',
+      ],
+    ];
+    for (const [token, arrange, reason] of cases) {
+      errorSpy.mockClear();
+      arrange();
+      const refused = await refusal(`Bearer ${token}`);
+      expect(refused.reason).toBe(reason);
+      expect(errorSpy).toHaveBeenCalledWith(
+        `[${name}] JWT verification failed:`,
+        expect.any(String),
+        expect.objectContaining({ reason }),
+      );
+    }
+  });
+
+  it('logs an expired token as an old token: when it expired and when it was sent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T01:08:04.000Z'));
+    hoisted.mockTraceLogFields.mockReturnValue({ trace_id: 't-1', span_id: 's-1' });
+    try {
+      const exp = Date.parse('2026-12-18T13:04:28.000Z') / 1000;
+      const expired = sign({ preferred_username: '15559876543', iat: exp - 3600, exp });
+      const { req, res, next } = makeReqRes(`Bearer ${expired}`);
+      Object.assign(req, { baseUrl: '/api/mechanic', route: { path: '/verify-billing/token' } });
+
+      await middleware(req, res, next);
+
+      expect(req.authRejectReason).toBe('jwt_expired');
+      expect(warnSpy).toHaveBeenCalledWith(`[${name}] old access token rejected`, {
+        reason: 'jwt_expired',
+        route: '/api/mechanic/verify-billing/token',
+        expiredAt: '2026-12-18T13:04:28.000Z',
+        rejectedAt: '2026-12-19T01:08:04.000Z',
+        expiredSecondsAgo: 43416,
+        expiredAgo: '12h 3m 36s',
+        trace_id: 't-1',
+        span_id: 's-1',
+      });
+      // One line, as a warning: not also the "JWT verification failed" error.
+      expect(errorSpy).not.toHaveBeenCalled();
+      const logged = JSON.stringify(warnSpy.mock.calls);
+      expect(logged).not.toContain(expired);
+      expect(logged).not.toContain('15559876543');
+    } finally {
+      hoisted.mockTraceLogFields.mockReturnValue({});
+      vi.useRealTimers();
+    }
+  });
+
+  it('logs a revoked token as an old token, with its own issue and expiry times', async () => {
+    const iat = NOW - 600;
+    const exp = NOW + 3000;
+    const replaced = sign({ preferred_username: '15559876543', iat, exp });
+    hoisted.mockResolveAccessTokenSession.mockResolvedValueOnce('revoked');
+    const { req, res, next } = makeReqRes(`Bearer ${replaced}`);
+    Object.assign(req, { baseUrl: '/api/mechanic', route: { path: '/info' } });
+
+    await middleware(req, res, next);
+
+    expect(req.authRejectReason).toBe('token_revoked');
+    expect(warnSpy).toHaveBeenCalledWith(`[${name}] old access token rejected`, {
+      reason: 'token_revoked',
+      route: '/api/mechanic/info',
+      issuedAt: new Date(iat * 1000).toISOString(),
+      expiresAt: new Date(exp * 1000).toISOString(),
+    });
+    const logged = JSON.stringify(warnSpy.mock.calls);
+    expect(logged).not.toContain(replaced);
+    expect(logged).not.toContain('15559876543');
+  });
+});
+
+describe('requireMicroserviceAdminToken rejection reason', () => {
+  it('notes invalid_admin_token on a wrong token', () => {
+    process.env.MICROSERVICE_ADMIN_TOKEN = 'expected-secret';
+    const { res, next } = makeReqRes();
+    const req = { headers: { microservice_admin_token: 'wrong' } } as unknown as Request;
+    requireMicroserviceAdminToken(req, res, next);
+    expect(req.authRejectReason).toBe('invalid_admin_token');
+    expect(next).not.toHaveBeenCalled();
+    delete process.env.MICROSERVICE_ADMIN_TOKEN;
+  });
+});
+
+describe('formatDuration', () => {
+  it.each([
+    [0, '0s'],
+    [59, '59s'],
+    [43416, '12h 3m 36s'],
+    [2 * 86400 + 300, '2d 5m'],
+    [-5, '0s'],
+  ])('%i seconds reads as %s', (seconds, text) => {
+    expect(formatDuration(seconds)).toBe(text);
   });
 });

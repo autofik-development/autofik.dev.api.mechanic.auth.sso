@@ -28,7 +28,37 @@ AUTHENTIK_MECHANIC_FREELAND_REDIRECT_URI=http://localhost:4000/api/mechanic/auth
 AUTHENTIK_MECHANIC_FREELAND_APP_SLUG=authentik-mechanic-freeland
 AUTHENTIK_API_TOKEN=your_api_token
 AUTHENTIK_SCOPE=openid profile offline_access
+# Live link: how often (ms) to check Authentik's /-/health/live/. Each check
+# keeps the pooled connection open, so keep it below the shortest idle timeout
+# of any proxy between this service and Authentik. /health reports the result
+# as `authentik: connecting | connected | disconnected`. Default 20000.
+AUTHENTIK_HEARTBEAT_INTERVAL_MS=20000
 ```
+
+### Verify response cache
+
+`GET /verify-profile`, `/info`, `/verify-billing/token` and
+`/verify-billing/profile` keep their 200 responses in memory on each pod, keyed
+by a hash of the bearer token, the language and the `service-code` header. A
+repeat call within the TTL skips token checks, Redis and Postgres. A write by
+the mechanic (or an admin rating or KYC status change for them) drops their
+entries on the pod that handled it; other pods may serve the old response for
+up to the TTL.
+
+```env
+VERIFY_CACHE_TTL_SECONDS=5        # 0 turns the cache off
+VERIFY_CACHE_ENDPOINTS=verify-profile,info,verify-billing-token,verify-billing-profile
+VERIFY_CACHE_MAX_ENTRIES=10000    # ~2 KB each
+```
+
+### Request logging
+
+Every 4xx, every 5xx not already logged, and every request slower than
+`SLOW_REQUEST_MS` (default 1000) logs one `[request]` line with the route, the
+error code and, when an auth guard refused it, the reason (`jwt_expired`,
+`token_revoked`, `session_not_found`, ...). An expired or revoked access token
+also logs `old access token rejected` with how old it was; other JWT failures
+log `JWT verification failed`. Unknown routes answer a JSON `NOT_FOUND` 404.
 
 The remaining settings cover PostgreSQL, Redis, Telegram Gateway, Plasgate
 SMS, MinIO/S3, OneSignal, CORS, and OpenTelemetry. See `.env.example` for the
