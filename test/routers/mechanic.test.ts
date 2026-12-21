@@ -37,7 +37,7 @@ vi.mock('../../src/controller', () => ({
     'getVerifyDocument',
   ]),
   MechanicLocationController: makeController(['updateLocation']),
-  MechanicAccountController: makeController(['deleteAccount']),
+  MechanicAccountController: makeController(['getAccountAge', 'deleteAccount']),
   MechanicRateController: makeController(['rateMechanic']),
 }));
 
@@ -86,6 +86,7 @@ describe('mechanic router', () => {
       { path: '/logout', methods: ['post'] },
       { path: '/logout/all', methods: ['post'] },
       { path: '/auth/logout', methods: ['post'] },
+      { path: '/account/age', methods: ['get'] },
       { path: '/account/delete', methods: ['post'] },
       { path: '/verify-profile', methods: ['get'] },
       { path: '/info', methods: ['get'] },
@@ -116,9 +117,9 @@ describe('mechanic router', () => {
     }
   });
 
-  it('protects /account/delete behind requireAuth', () => {
+  it.each(['/account/age', '/account/delete'])('protects %s behind requireAuth', (path) => {
     const layer = (router.stack as RouteLayer[]).find(
-      (l) => l.route?.path === '/account/delete',
+      (l) => l.route?.path === path,
     ) as unknown as { route: { stack: { handle: unknown }[] } };
 
     expect(layer.route.stack).toHaveLength(2);
