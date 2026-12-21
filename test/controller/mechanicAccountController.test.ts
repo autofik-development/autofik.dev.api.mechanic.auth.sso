@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 
 const hoisted = vi.hoisted(() => ({
+  getAccountAge: vi.fn(),
   deleteAccount: vi.fn(),
 }));
 
 vi.mock('../../src/services', () => ({
   MechanicAccountService: vi.fn().mockImplementation(function () {
-    return { deleteAccount: hoisted.deleteAccount };
+    return { getAccountAge: hoisted.getAccountAge, deleteAccount: hoisted.deleteAccount };
   }),
 }));
 
@@ -19,11 +20,11 @@ function mockResponse() {
   res.status = vi.fn((code: number) => {
     res.statusCode = code;
     return res;
-  }) as unknown as Response['status'];
+  });
   res.json = vi.fn((body: unknown) => {
     res.body = body;
     return res;
-  }) as unknown as Response['json'];
+  });
   return res;
 }
 
@@ -33,6 +34,61 @@ function request(body?: unknown, authenticated = true) {
     body,
   } as unknown as Request;
 }
+
+describe('MechanicAccountController.getAccountAge', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('uses the authenticated mechanic even when a different mechanic ID is supplied', () => {
+    const authMechanic = { id: 'uuid-1' };
+    const req = { authMechanic, query: { mechanicId: 'uuid-2' } } as unknown as Request;
+    const res = mockResponse();
+    const data = {
+      accountAgeDays: 10,
+      remainingDay: 20,
+      createAt: '2026-01-01 07:00:00',
+      canDeleteAt: '2026-01-31 07:00:00',
+    };
+    hoisted.getAccountAge.mockReturnValueOnce(data);
+
+    new MechanicAccountController().getAccountAge(req, res);
+
+    expect(hoisted.getAccountAge).toHaveBeenCalledWith(authMechanic);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ code: 'ACCOUNT_AGE_SUCCESS', data });
+  });
+
+  it('returns 401 if the session has no loaded mechanic', () => {
+    const res = mockResponse();
+
+    new MechanicAccountController().getAccountAge(request(), res);
+
+    expect(res.statusCode).toBe(401);
+    expect(res.body).toMatchObject({ code: 'INVALID_TOKEN', state: 'mechanic_account_age' });
+    expect(hoisted.getAccountAge).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 with the account age state if the calculation fails', () => {
+    const req = { authMechanic: { id: 'uuid-1' } } as unknown as Request;
+    const res = mockResponse();
+    hoisted.getAccountAge.mockImplementationOnce(() => {
+      throw new Error('Invalid date');
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      new MechanicAccountController().getAccountAge(req, res);
+    } finally {
+      log.mockRestore();
+    }
+
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
+      state: 'mechanic_account_age',
+    });
+  });
+});
 
 describe('MechanicAccountController.deleteAccount', () => {
   let controller: MechanicAccountController;

@@ -58,6 +58,62 @@ function mechanic(overrides: Record<string, unknown> = {}) {
 
 const aged = (ms: number) => mechanic({ createdAt: new Date(NOW.getTime() - ms) });
 
+describe('MechanicAccountService.getAccountAge', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.stubEnv('ACCOUNT_DELETE_MIN_AGE_MINUTES', undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    { days: 0, accountAgeDays: 0, remainingDay: 30 },
+    { days: 10.5, accountAgeDays: 10, remainingDay: 20 },
+    { days: 30, accountAgeDays: 30, remainingDay: 0 },
+    { days: 45, accountAgeDays: 45, remainingDay: 0 },
+  ])('counts completed days and rounds up the wait at $days days', (expected) => {
+    const account = aged(expected.days * DAY_MS) as Mechanic;
+    const result = new MechanicAccountService().getAccountAge(account);
+
+    expect(result.accountAgeDays).toBe(expected.accountAgeDays);
+    expect(result.remainingDay).toBe(expected.remainingDay);
+  });
+
+  it('matches the deletion refusal until the configured cutoff', async () => {
+    vi.stubEnv('ACCOUNT_DELETE_MIN_AGE_MINUTES', '5');
+    const service = new MechanicAccountService();
+    const account = aged(4 * MINUTE_MS) as Mechanic;
+    hoisted.manager.findOne.mockResolvedValueOnce(account);
+
+    const age = service.getAccountAge(account);
+    expect(age).toEqual({
+      accountAgeDays: 0,
+      remainingDay: 1,
+      createAt: '2026-12-03 11:56:00',
+      canDeleteAt: '2026-12-03 12:01:00',
+    });
+    await expect(service.deleteAccount(account.id, 'reason')).rejects.toMatchObject({
+      code: 'ACCOUNT_TOO_NEW',
+      data: { canDeleteAt: age.canDeleteAt },
+    });
+
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(service.getAccountAge(account).remainingDay).toBe(0);
+  });
+
+  it('shows no wait for a new account when the minimum is zero', () => {
+    vi.stubEnv('ACCOUNT_DELETE_MIN_AGE_MINUTES', '0');
+    const age = new MechanicAccountService().getAccountAge(aged(0) as Mechanic);
+
+    expect(age.remainingDay).toBe(0);
+    expect(age.canDeleteAt).toBe(age.createAt);
+  });
+});
+
 describe('MechanicAccountService.deleteAccount', () => {
   let service: MechanicAccountService;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;

@@ -9,6 +9,7 @@ import {
 import { AuthError, ErrorCodeUtiles, formatLocalTimestamp } from '../utils';
 import { MechanicAuthentikServiceUtiles } from './mechanicAuthentikService';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_MIN_AGE_MINUTES = 30 * 24 * 60;
 
 // 30 days. ACCOUNT_DELETE_MIN_AGE_MINUTES can only shorten it, for testing; a
@@ -20,8 +21,28 @@ function minAccountAgeMs(): number {
   return (usable ? minutes : DEFAULT_MIN_AGE_MINUTES) * 60 * 1000;
 }
 
+function deletionDate(createdAt: Date): Date {
+  return new Date(createdAt.getTime() + minAccountAgeMs());
+}
+
 export class MechanicAccountService {
   private authentikService = new MechanicAuthentikServiceUtiles();
+
+  getAccountAge(mechanic: Mechanic) {
+    const { createdAt } = mechanic;
+    const canDeleteAt = deletionDate(createdAt);
+    const now = Date.now();
+    const ageMs = Math.max(0, now - createdAt.getTime());
+    const remainingMs = Math.max(0, canDeleteAt.getTime() - now);
+
+    // Round the wait up so zero means deletion is already allowed.
+    return {
+      accountAgeDays: Math.floor(ageMs / DAY_MS),
+      remainingDay: Math.ceil(remainingMs / DAY_MS),
+      createAt: formatLocalTimestamp(createdAt),
+      canDeleteAt: formatLocalTimestamp(canDeleteAt),
+    };
+  }
 
   // Permanently deletes a mechanic: audit record and database rows as one unit,
   // then their Authentik tokens and sessions, then their uploaded files.
@@ -70,7 +91,7 @@ export class MechanicAccountService {
   }
 
   private assertOldEnough(createdAt: Date): void {
-    const deletableAt = new Date(createdAt.getTime() + minAccountAgeMs());
+    const deletableAt = deletionDate(createdAt);
     if (Date.now() >= deletableAt.getTime()) return;
 
     const canDeleteAt = formatLocalTimestamp(deletableAt);

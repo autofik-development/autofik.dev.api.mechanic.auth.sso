@@ -84,6 +84,7 @@ const KM_TRANSLATIONS: Record<string, string> = {
   // Account deletion
   'reason is required': 'តម្រូវឱ្យមានមូលហេតុ (reason)',
   'reason must be at most 500 characters': 'មូលហេតុ (reason) មិនត្រូវលើសពី 500 តួអក្សរទេ',
+  'Account age retrieved successfully': 'ទាញយកអាយុគណនីដោយជោគជ័យ',
   'Account deleted successfully': 'គណនីត្រូវបានលុបដោយជោគជ័យ',
 
   // Success - user

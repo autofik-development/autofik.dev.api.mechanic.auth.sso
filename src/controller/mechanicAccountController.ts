@@ -9,6 +9,7 @@ export class MechanicAccountController {
   private accountService = new MechanicAccountService();
 
   constructor() {
+    this.getAccountAge = this.getAccountAge.bind(this);
     this.deleteAccount = this.deleteAccount.bind(this);
   }
 
@@ -25,6 +26,28 @@ export class MechanicAccountController {
       undefined,
       state,
     );
+  }
+
+  getAccountAge(req: Request, res: Response) {
+    const state = 'mechanic_account_age';
+    try {
+      const mechanic = req.authMechanic;
+      if (!mechanic) {
+        const { message, code } = ErrorCodeUtiles.INVALID_TOKEN;
+        return ApiResponse.failure(res, message, code, 401, state);
+      }
+
+      return ApiResponse.success(
+        res,
+        this.accountService.getAccountAge(mechanic),
+        'Account age retrieved successfully',
+        'ACCOUNT_AGE_SUCCESS',
+        200,
+        state,
+      );
+    } catch (err) {
+      return this.handleError(res, err, state);
+    }
   }
 
   async deleteAccount(req: Request, res: Response) {

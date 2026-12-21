@@ -52,6 +52,7 @@ router.post('/token/refresh', requireAuth, controller.refreshSession);
 router.post('/logout', requireAuth, controller.logout);
 router.post('/logout/all', requireAuth, controller.logoutAll);
 router.post('/auth/logout', clearVerifyCacheAfter, controller.backchannelLogout);
+router.get('/account/age', requireAuth, accountController.getAccountAge);
 router.post('/account/delete', requireAuth, accountController.deleteAccount);
 
 router.get(
