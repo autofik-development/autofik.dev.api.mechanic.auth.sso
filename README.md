@@ -80,7 +80,9 @@ logout and token rotation take effect immediately.
 - `GET /api/mechanic/verify-profile`
 - `POST /api/mechanic/account/delete`
 - `PUT /api/mechanic/profile`
-- `GET /api/mechanic/info`
+- `GET /api/mechanic/info` returns the average customer rating in
+  `data.mechanic.avgRate` and both `ratingAvg` and `ratingCount` in
+  `data.mechanic.rate`. Without a rating record, `avgRate` and `rate` are both `null`.
 - `PUT /api/mechanic/skill-service`, `/location`, and `/verify-document`
 - `GET /health`
 

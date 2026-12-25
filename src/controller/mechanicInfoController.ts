@@ -96,6 +96,7 @@ export class MechanicInfoController {
         return ApiResponse.failure(res, 'Mechanic not found', 'MECHANIC_NOT_FOUND', 404, state);
       }
 
+      const avgRate = rate?.ratingAvg ?? null;
       return ApiResponse.success(
         res,
         {
@@ -110,7 +111,8 @@ export class MechanicInfoController {
             profile: this.formatProfile(profile),
             skillService: this.formatSkillService(skillService),
             verifyDocument: this.formatVerifyDocument(verifyDocument),
-            avgRate: rate?.ratingAvg ?? null,
+            avgRate,
+            rate: rate ? { ratingAvg: avgRate, ratingCount: rate.ratingCount } : null,
           },
         },
         'Profile verified successfully',
