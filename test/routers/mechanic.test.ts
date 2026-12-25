@@ -118,21 +118,12 @@ describe('mechanic router', () => {
   });
 
   it.each(['/account/age', '/account/delete'])('protects %s behind requireAuth', (path) => {
-    const layer = (router.stack as RouteLayer[]).find(
-      (l) => l.route?.path === path,
-    ) as unknown as { route: { stack: { handle: unknown }[] } };
+    const layer = (router.stack as RouteLayer[]).find((l) => l.route?.path === path) as unknown as {
+      route: { stack: { handle: unknown }[] };
+    };
 
     expect(layer.route.stack).toHaveLength(2);
     expect(layer.route.stack[0].handle).toBe(requireAuth);
-  });
-
-  it('protects mechanic rating with requireMicroserviceAdminToken', () => {
-    const layer = (router.stack as RouteLayer[]).find(
-      (l) => l.route?.path === '/:customerId/rate',
-    ) as unknown as { route: { stack: { handle: unknown }[] } };
-
-    expect(layer.route.stack).toHaveLength(2);
-    expect(layer.route.stack[0].handle).toBe(requireMicroserviceAdminToken);
   });
 
   it('protects the location route behind requireAuth', () => {

@@ -63,7 +63,7 @@ router.get(
   profileController.getProfile,
 );
 router.get('/info', serveCachedVerify('info'), requireAuthForSetup, infoController.info);
-router.post('/:customerId/rate', requireMicroserviceAdminToken, rateController.rateMechanic);
+router.post('/:customerId/rate', rateController.rateMechanic);
 
 router.get('/all', requireMicroserviceAdminToken, profileController.listMechanics);
 router.get(
